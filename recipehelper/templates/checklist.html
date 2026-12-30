@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Testing checklist · Recipe Helper{% endblock %}
+{% block content %}
+<h1>Testing checklist</h1>
+<p class="sub">Everything that needs a person to look at it. Only you tick an item: nothing here is ticked by a script or a deploy.</p>
+<div class="card"><div id="checklist" data-csrf="{{ csrf_token() }}" data-version="{{ version }}">Loading…</div></div>
+<noscript><p class="hint">The checklist needs JavaScript.</p></noscript>
+<script src="{{ static_v('test-checklist.js') }}"></script>
+<script src="{{ static_v('checklist-page.js') }}"></script>
+{% endblock %}

@@ -1,12 +1,13 @@
 """Flask routes. Business rules live in logic.py, data in storage.py."""
 import json
+import os
 import math
 import re
 import secrets
 from datetime import date, timedelta
 
 from flask import (Flask, Response, abort, flash, g, jsonify, redirect, render_template,
-                   request, send_file, session, url_for)
+                   request, send_file, send_from_directory, session, url_for)
 
 from . import sharing, __version__, charts, importer, logic, timing, units
 from .config import Config
@@ -14,7 +15,7 @@ from .storage import (BAKE_SORTS, RECIPE_SORTS, Conflict, DataError, InvalidData
                       Store, parse_sort)
 
 UNITS = units.UNITS
-NO_CHECK_ENDPOINTS = {"healthz", "static", "manifest"}
+NO_CHECK_ENDPOINTS = {"healthz", "static", "manifest", "checklist_list"}
 URL_RE = re.compile(r"^https?://[^\s<>\"']+$", re.I)
 
 
@@ -127,7 +128,8 @@ def create_app(cfg=None):
             if site and site not in ("same-origin", "none"):
                 abort(403)
             token = session.get("csrf")
-            if not token or not secrets.compare_digest(token, request.form.get("csrf_token", "")):
+            sent = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token", "")
+            if not token or not secrets.compare_digest(token, sent):
                 return render_template("message.html", title="This form expired",
                                        message="Go back, reload the page and try again. If this keeps "
                                                "happening, cookies aren't being saved: on plain http:// "
@@ -136,9 +138,12 @@ def create_app(cfg=None):
 
     @app.after_request
     def headers(resp):
+        # The shared testing-checklist script adds its own <style> element, so that one
+        # page (it only shows the fixed list and a person's ticks) allows inline styles.
+        styles = "'self' 'unsafe-inline'" if request.endpoint == "checklist_page" else "'self'"
         resp.headers.setdefault(
             "Content-Security-Policy",
-            "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+            f"default-src 'self'; img-src 'self' data:; style-src {styles}; script-src 'self'; "
             "font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; "
             "base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -1102,6 +1107,53 @@ def create_app(cfg=None):
             mark_sent()
             flash(f"Undone: {ch['summary']}")
         return redirect(request.form.get("next") or url_for("history"))
+
+    # ------------------------------------------------------- testing checklist
+
+    def _checklist_file():
+        return os.path.join(cfg.data_dir, "testing-checklist.json")
+
+    @app.get("/checklist")
+    def checklist_page():
+        return render_template("checklist.html", tab="more")
+
+    @app.get("/test-checklist.json")
+    def checklist_list():
+        return send_from_directory(app.static_folder, "test-checklist.json", mimetype="application/json",
+                                   max_age=0)
+
+    @app.get("/checklist/results")
+    def checklist_results():
+        try:
+            with open(_checklist_file(), encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            data = {}
+        return jsonify(data if isinstance(data, dict) else {})
+
+    @app.post("/checklist/save")
+    def checklist_save():
+        body = request.get_json(silent=True) or {}
+        item, entry = body.get("id"), body.get("entry")
+        if not isinstance(item, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,59}", item):
+            abort(400)
+        if entry is not None and not (isinstance(entry, dict) and entry.get("result") in ("pass", "problem")):
+            abort(400)
+        try:
+            with open(_checklist_file(), encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            data = {}
+        if entry is None:
+            data.pop(item, None)
+        else:
+            data[item] = {k: entry.get(k) for k in ("result", "note", "rev", "version", "by", "at")}
+            data[item]["note"] = str(data[item]["note"] or "")[:500]
+        tmp = _checklist_file() + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        os.replace(tmp, _checklist_file())
+        return jsonify({"ok": True})
 
     # ----------------------------------------------------------------- import
 

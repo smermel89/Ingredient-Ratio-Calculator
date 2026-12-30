@@ -1,0 +1,100 @@
+{
+  "app": "Recipe Helper",
+  "groups": [
+    {
+      "name": "Deploying",
+      "items": [
+        {
+          "id": "first-deploy",
+          "test": "Run appsync recipehelper on the Proxmox host, then open the app on port 8038.",
+          "expect": "appsync reports the new version, and the app opens with your recipes and bakes intact."
+        },
+        {
+          "id": "old-settings",
+          "test": "Open /opt/recipehelper/.env in the container and compare it with your old settings.",
+          "expect": "BIND, TIMEZONE and SECURE_COOKIES carried over."
+        },
+        {
+          "id": "cli-command",
+          "test": "Run the terminal menu with the command in the README.",
+          "expect": "The menu opens on the same data. (The old recipehelper-cli command no longer exists.)"
+        }
+      ]
+    },
+    {
+      "name": "On your iPhone",
+      "items": [
+        {
+          "id": "iphone-looks",
+          "test": "Open the app on your iPhone in light and dark mode. Look at Home, a recipe, a bake, the timing page and Share.",
+          "expect": "Everything fits the screen and is readable; no sideways scrolling."
+        },
+        {
+          "id": "home-icon",
+          "test": "Add the app to the Home Screen.",
+          "expect": "The loaf icon appears (not a blank square) and the app opens full screen."
+        }
+      ]
+    },
+    {
+      "name": "Ratings and timing",
+      "items": [
+        {
+          "id": "half-stars",
+          "test": "Log a bake and give it 3.5 or 4.5 stars. Look at the list and the recipe page, and try the minimum-rating filter.",
+          "expect": "The half star shows, and the filter counts it."
+        },
+        {
+          "id": "timing-steps",
+          "test": "Edit a recipe, add steps (one with a range such as 12-36 h) or paste a list of steps.",
+          "expect": "Steps save and show on the recipe page and the printable card."
+        },
+        {
+          "id": "work-out-times",
+          "test": "On the recipe page press Work out times: once from a start time, once from when you want to eat.",
+          "expect": "Clock times add up, and a range shows an earliest and latest time."
+        },
+        {
+          "id": "bake-timing",
+          "test": "Log a bake from a recipe with steps. Add a start time and/or how long each step took.",
+          "expect": "The bake page compares planned and actual times."
+        }
+      ]
+    },
+    {
+      "name": "Planning, sharing and import",
+      "items": [
+        {
+          "id": "plan-one-ingredient",
+          "test": "Plan a bake > One ingredient: enter 338 g of Sourdough discard for your cracker recipe.",
+          "expect": "Flour about 168.3 g, butter 84.87 g, salt 0.7445 tsp, seasoning 29.78 g."
+        },
+        {
+          "id": "share",
+          "test": "On a recipe and on a bake, try Share\u2026, Download as text and Download for Recipe Helper.",
+          "expect": "The text reads well when pasted into a message; the file imports into another copy (More > Import > JSON)."
+        },
+        {
+          "id": "import-across",
+          "test": "More > Import: paste your discard-cracker log (ingredients across the top and an Amount (g) row). Type the recipe name and the year.",
+          "expect": "Preview shows 1 new recipe and 8 bakes; two undated rows are skipped; check the years it guessed for the dates without one."
+        }
+      ]
+    },
+    {
+      "name": "Your choices",
+      "items": [
+        {
+          "id": "decide-year-rule",
+          "test": "Decide whether the app should guess the next year when a date's month goes backwards (the 9/27 row).",
+          "expect": "Tell Claude if a different rule is wanted."
+        },
+        {
+          "id": "decide-login",
+          "test": "Decide whether you want a password or login on the app.",
+          "expect": "Today anyone on your home network can open it."
+        }
+      ]
+    }
+  ]
+}

@@ -4,7 +4,7 @@ Keep your recipes and dough formulas, plan a batch, and log every bake: what you
 you changed and how it turned out. A small self-hosted web app for your phone and computer, running in
 a Proxmox container on your home network.
 
-**Version 2.3.0** · Python 3.9+ · Flask + Gunicorn · one SQLite file · no internet needed at run time
+**Version 2.3.1** · Python 3.9+ · Flask + Gunicorn · one SQLite file · no internet needed at run time
 
 ---
 
@@ -221,3 +221,7 @@ volume mount point with `backup=1` instead.
   steps further back.
 * **Import / export:** see [docs/IMPORT-FORMAT.md](docs/IMPORT-FORMAT.md). Exports use the same
   format, so they can be imported again.
+
+## Testing checklist
+
+**More > Testing checklist** lists what only you can check after an update (how it looks on your iPhone, the first deploy, your own data). Tap a box to tick it. Nothing ticks itself. Ticks are saved in the data folder.

@@ -1,4 +1,4 @@
-# What to test in v2.3.0
+# What to test in v2.3.1
 
 - **New:** More → Import → paste the discard-cracker log (ingredients across the top, an "Amount (g)" row). Type the recipe name and the year, check the preview, import.
 - **New:** on a recipe and on a bake, use the **Share** card: *Share…* (phone share sheet or copy), *Download as text*, *Download for Recipe Helper*. Import that file on another copy (More → Import → JSON) or check it opens as text.
@@ -15,3 +15,6 @@ Still worth a look from 2.2.x:
 - Undo from History after editing steps.
 - **Upgrading from the older install** (first run of the new updater): your data is kept and backed up, and your old settings (`BIND`, `TIMEZONE`, `SECURE_COOKIES`…) are carried into `/opt/recipehelper/.env`. Check the app still opens on the same address and port 8038.
 - The `recipehelper-cli` command no longer exists. Run the terminal menu with: `cd /opt/recipehelper/app && set -a && . /opt/recipehelper/.env && set +a && runuser -u recipehelper -- python3 -m recipehelper.cli`
+
+## Also new in 2.3.1: the testing checklist
+Open **More > Testing checklist**. It lists everything only a person can check (iPhone look, the real deploy, your own data). Tap a box yourself to tick it; nothing is ticked for you. Ticks are kept in `testing-checklist.json` in the data folder (`/var/lib/recipehelper`).
