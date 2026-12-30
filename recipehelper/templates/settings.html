@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "macros.html" import hidden_form_fields with context %}
+{% block title %}Settings · Recipe Helper{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<a class="crumb" href="{{ url_for('more') }}">‹ More</a>
+<h1>Settings</h1>
+
+<form method="post" class="card">
+  {{ hidden_form_fields() }}
+  <h2>Defaults</h2>
+  <div class="field"><label for="recipes_sort">Recipes list is sorted by</label>
+    <select id="recipes_sort" name="recipes_sort">
+      {% for k, l in [('name','Name A–Z'),('-last','Recently baked'),('-bakes','Most bakes'),('-rating','Best rated')] %}
+      <option value="{{ k }}" {% if settings.recipes_sort == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+    </select></div>
+  <div class="field"><label for="bakes_sort">Bakes list is sorted by</label>
+    <select id="bakes_sort" name="bakes_sort">
+      {% for k, l in [('-date','Newest first'),('date','Oldest first'),('-rating','Best rated'),('recipe','Recipe A–Z')] %}
+      <option value="{{ k }}" {% if settings.bakes_sort == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+    </select></div>
+  <div class="field"><label for="default_unit">Unit for new recipes</label>
+    <input type="text" id="default_unit" name="default_unit" value="{{ settings.default_unit }}" list="units">
+    <datalist id="units">{% for u in units %}<option value="{{ u }}">{% endfor %}</datalist></div>
+  <div class="field"><label for="backup_keep">Automatic backups to keep <span class="hint">— 0 keeps them all</span></label>
+    <input type="text" inputmode="numeric" id="backup_keep" name="backup_keep" value="{{ backup_keep }}"></div>
+  <button class="btn" type="submit">Save settings</button>
+</form>
+
+<div class="card" id="export">
+  <h2>Export</h2>
+  <p class="hint">Everything, ready to keep or to import again later.</p>
+  <div class="row-actions">
+    <a class="btn secondary" href="{{ url_for('export_json') }}">All data (JSON)</a>
+    <a class="btn secondary" href="{{ url_for('export_bakes') }}">Bakes (CSV)</a>
+    <a class="btn secondary" href="{{ url_for('export_recipes') }}">Recipes (CSV)</a>
+  </div>
+</div>
+
+<div class="card" id="backups">
+  <h2>Backups</h2>
+  <p class="hint">A backup is made automatically before the first change each day, before every import and restore, and before an update.
+    {% if backup_keep %}The newest {{ backup_keep }} automatic backups are kept (change it above); manual, pre-update and upgrade backups are never deleted.{% else %}Backups are never deleted automatically.{% endif %}</p>
+  <form method="post" action="{{ url_for('backup_new') }}">{{ hidden_form_fields() }}
+    <button class="btn secondary" type="submit">Back up now</button></form>
+  {% if backups %}
+  <table class="rtable mt">
+    <thead><tr><th scope="col">When</th><th scope="col">Why</th><th scope="col" class="num">Size</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>
+    {% for b in backups %}
+      <tr><td class="primary" data-label="When">{{ b.when }}</td>
+        <td data-label="Why">{{ {'daily':'first change of the day','manual':'made by you','pre-import':'before an import','pre-restore':'before a restore','pre-update':'before an update','pre-migrate-v2':'before upgrading to v2','pre-migrate-v3':'before upgrading to v2.1','pre-undo':'before an undo'}.get(b.reason, b.reason) }}</td>
+        <td class="num" data-label="Size">{{ b.size|kb }}</td>
+        <td data-label=""><span class="row-actions"><a class="btn small secondary" href="{{ url_for('backup_download', name=b.name) }}" download>Download</a>
+          <a class="btn small secondary" href="{{ url_for('backup_restore', name=b.name) }}">Restore…</a></span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="hint">No backups yet — one is made before your first change.</p>{% endif %}
+  <p class="hint">Stored in <code>{{ cfg.backup_dir }}</code>. Data file: <code>{{ cfg.db_path }}</code></p>
+</div>
+{% endblock %}

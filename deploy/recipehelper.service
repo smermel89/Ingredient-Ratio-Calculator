@@ -1,0 +1,40 @@
+[Unit]
+Description=Recipe Helper web app
+Documentation=file:///opt/recipehelper/app/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=recipehelper
+Group=recipehelper
+EnvironmentFile=/opt/recipehelper/.env
+WorkingDirectory=/opt/recipehelper/app
+ExecStart=/usr/bin/gunicorn --bind ${BIND} --workers ${WORKERS} \
+    --access-logfile - --error-logfile - --forwarded-allow-ips 127.0.0.1 \
+    --timeout 60 wsgi:app
+Restart=on-failure
+RestartSec=3
+UMask=0027
+
+# Sandboxing. Needs "nesting" turned on for the container (Options -> Features).
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/recipehelper
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

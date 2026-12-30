@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Your data file can't be opened</h1>
+  <p>{{ error }}</p>
+  <p>To keep it safe, the app hasn't changed or replaced it. Nothing can be saved until this is fixed.</p>
+  <h2>How to fix it</h2>
+  <ol class="steps">
+    <li>On the server, look at the backups in <code>{{ backup_dir }}</code> (newest last when sorted by name).</li>
+    <li>Stop the app: <code>systemctl stop recipehelper</code></li>
+    <li>Move the bad file aside (don't delete it): <code>mv {{ db_path }} {{ db_path }}.broken</code></li>
+    <li>Copy the newest good backup into its place, owned by the <code>recipehelper</code> user, then <code>systemctl start recipehelper</code>.</li>
+  </ol>
+  <p class="hint">README → Troubleshooting has the exact commands.</p>
+</div>
+{% endblock %}

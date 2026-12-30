@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% from "macros.html" import hidden_form_fields, err, aria_err, error_summary, recipe_rows, units_datalist, link_rows_input, step_rows_input with context %}
+{% block title %}{{ 'Edit ' ~ editing.name if editing else 'New recipe' }} · Recipe Helper{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+{% if editing %}<a class="crumb" href="{{ url_for('recipe_page', rid=editing.id) }}">‹ {{ editing.name }}</a>
+{% else %}<a class="crumb" href="{{ url_for('add') }}">‹ Add</a>{% endif %}
+<h1>{{ 'Edit recipe' if editing else 'New recipe' }}</h1>
+<p class="sub">Amounts are for one normal batch. Grams are the default; other units work too.</p>
+
+{% if conflict %}
+<div class="errors" role="alert"><strong>Someone else changed this recipe while you were editing.</strong>
+  <p>Theirs is now: {{ conflict.name }}, {{ conflict.servings|fmt }} servings. Save again to replace it with yours, or
+  <a href="{{ url_for('recipe_page', rid=editing.id) }}">discard your changes</a>.</p></div>
+{% endif %}
+{{ error_summary(errors) }}
+
+<form method="post" autocomplete="off" novalidate>
+  {{ hidden_form_fields() }}
+  {% if editing %}<input type="hidden" name="rev" value="{{ conflict.rev if conflict else editing.rev }}">{% endif %}
+  {% if conflict %}<input type="hidden" name="force" value="1">{% endif %}
+  <div class="card">
+    <div class="field{% if errors.name %} invalid{% endif %}">
+      <label for="name">Recipe name</label>
+      <input type="text" id="name" name="name" value="{{ values.name }}" placeholder="e.g. Thin and crispy" required{{ aria_err(errors, 'name') }}>
+      {{ err(errors, 'name') }}
+    </div>
+    <div class="field{% if errors.servings %} invalid{% endif %}">
+      <label for="servings">Servings per batch <span class="hint">— loaves, pizzas, balls, portions…</span></label>
+      <input type="text" inputmode="decimal" id="servings" name="servings" value="{{ values.servings }}" placeholder="e.g. 3" required{{ aria_err(errors, 'servings') }}>
+      {{ err(errors, 'servings') }}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Ingredients</h2>
+    <fieldset class="seg" id="amount-mode">
+      <legend>Amounts are</legend>
+      <input type="radio" id="am-batch" name="amount_mode" value="batch" {% if values.amount_mode != 'percent' %}checked{% endif %}><label for="am-batch">For the whole batch<small>grams, cups, tsp…</small></label>
+      <input type="radio" id="am-pct" name="amount_mode" value="percent" {% if values.amount_mode == 'percent' %}checked{% endif %}><label for="am-pct">Baker's %<small>flour = 100%</small></label>
+    </fieldset>
+    <div id="sec-percent" class="field{% if errors.percent_flour %} invalid{% endif %}">
+      <label for="percent_flour">Flour for the whole batch (g) <span class="hint">— only for baker's %; each % becomes grams of this</span></label>
+      <input type="text" inputmode="decimal" id="percent_flour" name="percent_flour" value="{{ values.percent_flour }}" placeholder="e.g. 500">
+      {{ err(errors, 'percent_flour') }}
+    </div>
+    {{ err(errors, 'ingredients') }}
+    {{ recipe_rows(rows, errors, recipe_choices) }}
+    {{ units_datalist(units) }}
+    <datalist id="ing-names">{% for n in ing_names %}<option value="{{ n }}">{% endfor %}</datalist>
+    <p class="hint">Names with “flour” make up the 100%; water and milk count as liquid; starter, levain, poolish and SDD count as half flour, half water (change it under <em>More</em>, or link the poolish to its own recipe). Vital wheat gluten, oil, salt and the rest go on top.</p>
+  </div>
+
+  <div class="card">
+    <h2>Timing steps <span class="hint">— optional</span></h2>
+    <p class="hint">What happens in order and how long each step takes. Give a range for steps that vary, like <em>12–36 h</em> for a cold proof. You can then work out clock times from a start time or back from when you want to eat.</p>
+    {{ err(errors, 'steps') }}
+    {{ step_rows_input(step_rows, errors) }}
+    <details class="more"{% if steps_paste or errors.steps_paste %} open{% endif %}>
+      <summary>Paste a list of steps</summary>
+      <div class="field{% if errors.steps_paste %} invalid{% endif %}">
+        <label for="steps_paste" class="visually-hidden">Steps to paste</label>
+        <textarea id="steps_paste" name="steps_paste" rows="5" placeholder="Autolyse - 30 min&#10;Fold x4 - 2 h - every 30 min&#10;Cold proof - 12-36 h - in the fridge&#10;Bake - 45 min"{{ aria_err(errors, 'steps_paste') }}>{{ steps_paste }}</textarea>
+        {{ err(errors, 'steps_paste') }}
+        <p class="hint">One step per line: name, time, then an optional note, separated by “ - ” or a tab (so a few columns copied from a sheet work). They're added after the steps above.</p>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>Method <span class="hint">— just the recipe</span></h2>
+    <div class="field">
+      <label for="method" class="visually-hidden">Method</label>
+      <textarea id="method" name="method" rows="6" placeholder="1. Mix flour and water, rest 30 min.&#10;2. Add salt and starter…">{{ values.method }}</textarea>
+    </div>
+    <label>Links <span class="hint">— where the recipe came from (several are fine)</span></label>
+    {{ link_rows_input(link_rows, errors) }}
+    <details class="more"{% if values.notes %} open{% endif %}>
+      <summary>Notes</summary>
+      <div class="field">
+        <label for="notes" class="visually-hidden">Notes</label>
+        <textarea id="notes" name="notes" placeholder="Anything else about this recipe…">{{ values.notes }}</textarea>
+      </div>
+    </details>
+    {% if editing and editing.needs_review %}
+    <label class="check mt"><input type="checkbox" name="still_review" value="1"> Still needs attention after saving</label>
+    {% endif %}
+  </div>
+
+  <div class="savebar">
+    {% if editing %}<a class="btn secondary" href="{{ url_for('recipe_page', rid=editing.id) }}">Cancel</a>{% endif %}
+    <button class="btn" type="submit">{{ 'Save changes' if editing else 'Save recipe' }}</button>
+  </div>
+</form>
+{% endblock %}

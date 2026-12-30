@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Help · Recipe Helper{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<h1>Help</h1>
+<p class="sub">Recipe Helper v{{ version }}</p>
+
+<div class="card">
+  <h2>Start in 3 steps</h2>
+  <ol class="steps">
+    <li><strong>Add a recipe</strong> (+ Add → New recipe) with the amounts for one normal batch and how many servings it makes. Or import one from a spreadsheet (More → Import).</li>
+    <li><strong>Plan a bake</strong> from the recipe page: scale it to any number of servings, or enter what you have and it finds the biggest batch you can make.</li>
+    <li><strong>Log the bake</strong> afterwards with what you actually used, a 1–5 rating and notes. Reports then show what works best.</li>
+  </ol>
+  <p class="hint">On an iPhone: open this site in Safari → Share → <strong>Add to Home Screen</strong> to use it like an app.</p>
+</div>
+
+<div class="card">
+  <h2>The pages</h2>
+  <dl class="glossary">
+    <dt>Home</dt><dd>Key numbers, things that need attention (unrated bakes, recipes never baked) and your latest bakes.</dd>
+    <dt>List</dt><dd>All recipes or all bakes. Tap a column heading to sort (tap again to reverse), search, filter by recipe, rating or dates. The address bar keeps your sort and filters, so you can bookmark a view.</dd>
+    <dt>+ Add</dt><dd>Log a bake or add a recipe.</dd>
+    <dt>Reports</dt><dd>Stats per recipe and charts of rating over time and hydration against rating.</dd>
+    <dt>More</dt><dd>Import, export, backups, history &amp; undo, settings and this page.</dd>
+  </dl>
+</div>
+
+<div class="card">
+  <h2>What the numbers mean</h2>
+  <dl class="glossary">
+    <dt>Servings</dt><dd>How many loaves, rolls, pizzas… one batch makes. Recipes are stored per serving, so they scale to any size.</dd>
+    <dt>Per serving / Full batch</dt><dd>An ingredient's amount for one serving, and for the recipe's normal batch (per serving × servings).</dd>
+    <dt>Hydration</dt><dd>All the liquid divided by all the flour, × 100. <em>Flour</em> is every ingredient with “flour” in its name (not cornflour/cornstarch), added together. <em>Liquid</em> is water, milk, beer and whey. Starter, levain, poolish and SDD count as half flour and half water (or by the hydration you set for them, or by the recipe they're made from). Fats, eggs, salt and vital wheat gluten don't count. You can change any ingredient's role under <em>More</em> when editing a recipe.</dd>
+    <dt>Baker's %</dt><dd>Each ingredient as a percentage of the total flour (flour = 100%). Vital wheat gluten and the rest are added on top of the 100%.</dd>
+    <dt>SDD (sourdough discard)</dt><dd>When you add discard, half its weight is taken off the flour and half off the water, so the dough stays the same. With two flours, each gives up its share by weight.</dd>
+    <dt>Units</dt><dd>Grams by default. kg, oz and lb convert exactly. mL, tsp, tbsp and cups convert to grams (≈) for common ingredients such as water, milk, oil, honey, sugar, flour, salt, yeast and butter. Counts like “whole” or “clove” aren't converted.</dd>
+    <dt>Dough balls</dt><dd>Plan a bake → Dough balls works out the batch for, say, 4 balls of 215 g.</dd>
+    <dt>Needs attention ⚑</dt><dd>Something is missing, usually from an import (no amounts, no mix date, or a recipe created from a bake). Fix it and press <em>Mark as checked</em>, or untick it when saving.</dd>
+    <dt>Use what I have</dt><dd>For each ingredient you enter, how many servings it allows (amount ÷ per serving). The smallest is the answer; that ingredient is the <em>limiting</em> one. Blank means unlimited; if everything is blank you get 1 serving.</dd>
+    <dt>Expected / Difference</dt><dd>A bake logged from a plan is compared with the plan. Otherwise it's compared with the recipe scaled to the servings you made — or, if you didn't say, scaled to the flour you used. ▲ means more than expected, ▼ less, ✓ the same.</dd>
+    <dt>Extra</dt><dd>An ingredient you used that isn't in the recipe.</dd>
+    <dt>Avg rating</dt><dd>The average of the rated bakes (unrated ones don't count). On Home it's your last 10 rated bakes.</dd>
+    <dt>Best</dt><dd>The highest-rated bake; if several tie, the earliest one.</dd>
+    <dt>Bake #</dt><dd>A bake's position among that recipe's bakes, oldest first.</dd>
+  </dl>
+</div>
+
+<div class="card">
+  <h2>Your data</h2>
+  <p>Everything is in one file on your server, with automatic backups before the first change each day and before imports, restores and updates. Every change appears in <a href="{{ url_for('history') }}">History</a>, where the last change can be undone with one click.</p>
+</div>
+{% endblock %}

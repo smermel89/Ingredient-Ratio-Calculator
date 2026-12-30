@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "macros.html" import err, aria_err %}
+{% block title %}Timing · {{ r.name }}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<a class="crumb" href="{{ url_for('recipe_page', rid=r.id) }}">‹ {{ r.name }}</a>
+<h1>Timing</h1>
+<p class="sub">{{ r.name }}{% if r.steps %} · {{ r.steps|length }} step{{ 's' if r.steps|length != 1 }}{% endif %}</p>
+
+{% if not r.steps %}
+<div class="card">
+  <p>This recipe has no timing steps yet. Add them (name and how long each takes) and you can work out clock times here.</p>
+  <a class="btn" href="{{ url_for('recipe_edit', rid=r.id) }}">Add steps</a>
+</div>
+{% else %}
+<form method="get" class="card" novalidate>
+  <input type="hidden" name="go" value="1">
+  <fieldset class="seg">
+    <legend>Work from</legend>
+    <input type="radio" id="m-start" name="mode" value="start" {% if mode == 'start' %}checked{% endif %}><label for="m-start">When I start</label>
+    <input type="radio" id="m-end" name="mode" value="end" {% if mode == 'end' %}checked{% endif %}><label for="m-end">When I want to eat</label>
+  </fieldset>
+  <div class="field{% if errors.when %} invalid{% endif %}">
+    <label for="when">Date and time</label>
+    <input type="datetime-local" id="when" name="when" value="{{ when }}"{{ aria_err(errors, 'when') }}>
+    {{ err(errors, 'when') }}
+  </div>
+  {% if r.steps|selectattr('max')|list %}
+  <label class="check"><input type="checkbox" name="use" value="max" {% if use == 'max' %}checked{% endif %}> Use the longest times for steps that have a range</label>
+  {% endif %}
+  <div class="actions"><button class="btn" type="submit">Work out times</button></div>
+</form>
+
+{% if result %}
+<div class="summary-box">
+  {% if mode == 'end' %}
+  <strong>Start {{ result.start|when }}</strong> to be ready by {{ result.end|when(result.start) }}.
+  {% if spread %}<div class="hint">Depending on the steps with a range, start anywhere from {{ spread.lo|when }} (longest times) to {{ spread.hi|when }} (shortest).</div>{% endif %}
+  {% else %}
+  Starting {{ result.start|when }}: <strong>ready {{ result.end|when(result.start) }}</strong>.
+  {% if spread %}<div class="hint">Depending on the steps with a range, between {{ spread.lo|when(result.start) }} (shortest) and {{ spread.hi|when(result.start) }} (longest).</div>{% endif %}
+  {% endif %}
+</div>
+
+<div class="card">
+  <table>
+    <thead><tr><th scope="col">Time</th><th scope="col">Step</th></tr></thead>
+    <tbody>
+    {% for s in result.rows %}
+      <tr><td class="time-col">{{ s.start|when(result.start) }}</td>
+        <td>{{ s.name }}<span class="pl">{{ s.range }}{% if s.range and s.minutes and use == 'max' and '–' in s.range %} (using the longest){% endif %}{% if s.note %} · {{ s.note }}{% endif %}</span></td></tr>
+    {% endfor %}
+      <tr><td class="time-col"><strong>{{ result.end|when(result.start) }}</strong></td><td><strong>Ready</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="actions">
+  <a class="btn secondary" href="{{ url_for('recipe_edit', rid=r.id) }}">Edit steps</a>
+  <a class="btn" href="{{ url_for('bake_new', recipe=r.id) }}">Log a bake</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "macros.html" import hidden_form_fields with context %}
+{% block title %}Import preview · Recipe Helper{% endblock %}
+{% block content %}
+<a class="crumb" href="{{ url_for('import_start') }}">‹ Import</a>
+<h1>Check the import</h1>
+<p class="sub">From {{ job.source }}{% if pv.format %} · {{ pv.format }}{% endif %}{% if pv.delimiter %} · {{ pv.delimiter }}-separated{% endif %}. Nothing has been saved yet.</p>
+
+{% if pv.errors %}<div class="errors" role="alert"><strong>Before importing:</strong><ul>{% for e in pv.errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+<form method="post">
+  {{ hidden_form_fields() }}
+  <input type="hidden" name="dups_shown" value="1">
+  {% if pv.kind != 'json' %}
+  <div class="card">
+    <fieldset class="seg">
+      <legend>These rows are</legend>
+      <input type="radio" id="k-bakes" name="kind" value="bakes" {% if pv.kind == 'bakes' %}checked{% endif %}><label for="k-bakes">Bakes<small>one row per bake</small></label>
+      <input type="radio" id="k-recipes" name="kind" value="recipes" {% if pv.kind == 'recipes' %}checked{% endif %}><label for="k-recipes">Recipes<small>one row per ingredient</small></label>
+    </fieldset>
+    <h2>Columns</h2>
+    <p class="hint">Matched by header name. Change any that are wrong.{% if pv.unknown %} Not recognised: {{ pv.unknown|join(', ') }}.{% endif %}</p>
+    <input type="hidden" name="ncols" value="{{ pv.columns|length }}">
+    <div class="mapping">
+      {% for c in pv.columns %}
+      <div class="colmap"><label for="map_{{ c.index }}">“{{ c.header or '(blank)' }}”</label>
+        <select id="map_{{ c.index }}" name="map_{{ c.index }}">
+          {% for k, l in pv.fields.items() %}<option value="{{ k }}" {% if c.field == k %}selected{% endif %}>{{ l }}{% if k in ('ingredient', 'planned') and c.field == k %}: {{ c.header }}{% endif %}</option>{% endfor %}
+        </select>
+        {% if c.note %}<div class="hint">{{ c.note }}</div>{% endif %}</div>
+      {% endfor %}
+    </div>
+    {% if pv.kind == 'bakes' %}
+    {% if pv.needs_year or job.start_year %}
+    <div class="field mt{% if pv.needs_year %} invalid{% endif %}"><label for="start_year">Year of the first row <span class="hint">— some dates have no year; it moves to the next year whenever the month goes backwards, and each bake gets a note saying so</span></label>
+      <input type="text" inputmode="numeric" id="start_year" name="start_year" value="{{ job.start_year or '' }}" placeholder="e.g. 2024"></div>
+    {% endif %}
+    {% if pv.transposed %}
+    <div class="field mt{% if not job.default_recipe %} invalid{% endif %}"><label for="default_recipe">Recipe name <span class="hint">— this log is laid out with ingredients across the top and an “Amount” row: that row becomes the recipe (if it isn't in the app yet) and each dated row is a bake of it</span></label>
+      <input type="text" id="default_recipe" name="default_recipe" value="{{ job.default_recipe }}" list="known-recipes" placeholder="e.g. Discard crackers">
+      <datalist id="known-recipes">{% for n in recipe_names %}<option value="{{ n }}">{% endfor %}</datalist></div>
+    {% else %}
+    <div class="field mt"><label for="default_recipe">Rows without a recipe are for</label>
+      <select id="default_recipe" name="default_recipe"><option value="">(none — they'll be errors)</option>
+        {% for n in recipe_names %}<option value="{{ n }}" {% if job.default_recipe == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+    {% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <fieldset class="seg three">
+      <legend>When a row is already there ({{ pv.key_desc }})</legend>
+      <input type="radio" id="m-skip" name="mode" value="skip" {% if pv.mode == 'skip' %}checked{% endif %}><label for="m-skip">Skip it</label>
+      <input type="radio" id="m-update" name="mode" value="update" {% if pv.mode == 'update' %}checked{% endif %}><label for="m-update">Update it</label>
+      <input type="radio" id="m-add" name="mode" value="add" {% if pv.mode == 'add' %}checked{% endif %}><label for="m-add">Add anyway</label>
+    </fieldset>
+    <div class="field"><label for="dates">Dates like 05/11/2026 mean</label>
+      <select id="dates" name="dates">
+        <option value="us" {% if job.us_dates %}selected{% endif %}>May 11 (month first)</option>
+        <option value="eu" {% if not job.us_dates %}selected{% endif %}>5 November (day first)</option>
+      </select></div>
+    <button class="btn secondary" type="submit" name="action" value="refresh">Update preview</button>
+  </div>
+
+  {% if pv.new_recipes %}<div class="attention-box">New recipes will be created for: {{ pv.new_recipes|join(', ') }}. They're marked “needs attention” so you can fill in servings, method and links later.</div>{% endif %}
+  <h2>What will happen</h2>
+  <div class="counts">
+    <span class="pill ok">✚ {{ pv.counts['add'] }} to add</span>
+    <span class="pill">✎ {{ pv.counts['update'] }} to update</span>
+    <span class="pill">⤼ {{ pv.counts['skip'] }} skipped</span>
+    <span class="pill err">⚠ {{ pv.counts['error'] }} with problems</span>
+  </div>
+  {% if pv.rows %}
+  <div class="card table-card"><table class="rtable">
+    <thead><tr><th scope="col">Row</th><th scope="col">Result</th><th scope="col">Record</th><th scope="col">Why</th></tr></thead>
+    <tbody>
+    {% for r in pv.rows[:300] %}
+      <tr><td class="primary" data-label="Row">{{ 'line ' ~ r.line if r.line is number else r.line }}</td>
+        <td data-label="Result"><span class="status-{{ r.status }}">{{ {'add':'✚ add','update':'✎ update','skip':'⤼ skip','error':'⚠ problem'}[r.status] }}</span></td>
+        <td data-label="Record">{{ r.summary }}{% if r.key and r.status in ('skip','update') %}<span class="pl">key: {{ r.key }}</span>{% endif %}</td>
+        <td class="wide{% if not r.reason and not r.dup %} blank{% endif %}" data-label="Why">{{ r.reason }}
+          {% if r.dup or r.line in (job.force_lines or []) %}<label class="check"><input type="checkbox" name="force_line" value="{{ r.line }}" {% if r.line in (job.force_lines or []) %}checked{% endif %}> I made it twice — import this row too</label>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody></table>
+    {% if pv.rows|length > 300 %}<p class="hint">Showing the first 300 of {{ pv.rows|length }} rows.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  <div class="savebar">
+    <button class="btn secondary" type="submit" name="action" value="cancel">Cancel</button>
+    <button class="btn" type="submit" name="action" value="confirm" {% if not pv.can_import %}disabled{% endif %}>
+      Import {{ pv.counts['add'] + pv.counts['update'] }} row{{ 's' if pv.counts['add'] + pv.counts['update'] != 1 }}</button>
+  </div>
+  {% if pv.counts['error'] %}<p class="hint">Rows with problems are left out. Fix them in your sheet and import again, or import the rest now.</p>{% endif %}
+</form>
+{% endblock %}

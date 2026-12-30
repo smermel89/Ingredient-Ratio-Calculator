@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Add · Recipe Helper{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<h1>Add</h1>
+<div class="card">
+  <h2>Log a bake</h2>
+  {% if recipes %}
+  <p class="hint">Which recipe did you bake?</p>
+  <ul class="list">
+    {% for r in recipes %}
+    <li><a class="item" href="{{ url_for('bake_new', recipe=r.id) }}">
+      <div class="main"><div class="title">{{ r.name }}</div>
+        <div class="meta">{% if r.last_baked %}last baked {{ r.last_baked }}{% else %}never baked{% endif %}</div></div>
+      <span class="chev" aria-hidden="true">›</span></a></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="sub">Add a recipe first, then you can log bakes of it.</p>
+  {% endif %}
+</div>
+<div class="card">
+  <h2>New recipe</h2>
+  <p class="hint">Enter the amounts for one normal batch.</p>
+  <a class="btn block" href="{{ url_for('recipe_new') }}">+ New recipe</a>
+</div>
+<p class="hint">Have them in a spreadsheet already? <a href="{{ url_for('import_start') }}">Import them</a>.</p>
+{% endblock %}

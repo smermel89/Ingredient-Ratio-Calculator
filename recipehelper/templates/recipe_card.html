@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "macros.html" import link_list with context %}
+{% block title %}{{ r.name }} — recipe{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<a class="crumb no-print" href="{{ url_for('recipe_page', rid=r.id) }}">‹ {{ r.name }}</a>
+<article class="card card-view">
+  <h1>{{ r.name }}</h1>
+  <p class="sub">Makes {{ r.servings|fmt }}{% if v.grams_total %} · {{ v.grams_total|fmt }} g{% endif %}{% if v.hydration is not none %} · {{ '%.0f'|format(v.hydration) }}% hydration{% endif %}</p>
+  <h2>Ingredients</h2>
+  <ul class="ings">
+    {% for ing, per in r.ingredients.items() %}{% set m = r.meta[ing] %}
+    <li><strong>{{ fmt_qty(per * r.servings, m.unit, ing) }}</strong> {{ ing }}{% if v.pct and v.pct.get(ing) is not none %} <span class="hint">({{ '%.1f'|format(v.pct[ing]) }}%)</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if r.steps %}<h2>Timing</h2>
+  <ol class="steps">{% for st in r.steps %}<li><strong>{{ st.name }}</strong> — {{ st.min|dur(st.max) }}{% if st.note %} <span class="hint">{{ st.note }}</span>{% endif %}</li>{% endfor %}</ol>{% endif %}
+  {% if r.method %}<h2>Method</h2><div class="method">{{ r.method }}</div>{% endif %}
+  {% if r.links %}<h2>Source</h2>{{ link_list(r.links) }}{% endif %}
+</article>
+<p class="hint no-print">Print → Save as PDF for a clean copy.</p>
+{% endblock %}
