@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% from "macros.html" import stars, link_list, review_banner, share_card with context %}
+{% block title %}{{ r.name }} · Recipe Helper{% endblock %}
+{% block content %}
+<a class="crumb" href="{{ url_for('list_page') }}">‹ Recipes</a>
+<div class="titlebar"><h1>{{ r.name }}</h1>
+  <div class="row-actions">
+    <a class="btn small secondary" href="{{ url_for('recipe_card', rid=r.id) }}">Just the recipe</a>
+    <a class="btn small secondary" href="{{ url_for('recipe_edit', rid=r.id) }}">Edit</a>
+    <a class="btn small secondary" href="{{ url_for('recipe_delete', rid=r.id) }}">Delete</a>
+  </div></div>
+<p class="sub">One batch makes {{ r.servings|fmt }} serving{{ 's' if r.servings != 1 }}{% if v.grams_total %} · {{ v.grams_total|fmt }} g in total{% endif %}{% if v.hydration is not none %} · {{ '%.1f'|format(v.hydration) }}% hydration{% endif %}</p>
+{{ review_banner(r, url_for('recipe_checked', rid=r.id)) }}
+
+<div class="actions">
+  <a class="btn" href="{{ url_for('plan', rid=r.id) }}">Plan a bake<small>scale, balls, or use up stock</small></a>
+  <a class="btn secondary" href="{{ url_for('bake_new', recipe=r.id) }}">Log a bake<small>record what you did</small></a>
+</div>
+
+<div class="card">
+  <h2>Ingredients</h2>
+  <table>
+    <thead><tr><th scope="col">Ingredient</th><th scope="col" class="num">Full batch</th><th scope="col" class="num hide-sm">Per serving</th>{% if v.pct %}<th scope="col" class="num">Baker's %</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for ing, per in r.ingredients.items() %}{% set m = r.meta[ing] %}
+      <tr><td>{{ ing }}{% if m.sub_name %}<span class="pl">made from <a href="{{ url_for('recipe_page', rid=m.sub) }}">{{ m.sub_name }}</a></span>{% endif %}</td>
+        <td class="num">{{ (per * r.servings)|fmt }} {{ m.unit }}{% if m.unit != 'g' %}{% set g = grams(per * r.servings, m.unit, ing) %}{% if g %}<span class="pl">{{ g }}</span>{% endif %}{% endif %}</td>
+        <td class="num hide-sm">{{ per|fmt }} {{ m.unit }}</td>
+        {% if v.pct %}<td class="num">{{ '%.1f%%'|format(v.pct[ing]) if v.pct.get(ing) is not none else '–' }}</td>{% endif %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if v.breakdown %}{% set b = v.breakdown %}
+<div class="card">
+  <h2>Hydration breakdown</h2>
+  <dl class="breakdown">
+    <dt>Flour (100%)</dt><dd>{{ b.flour|fmt }} g</dd>
+    <dt>Liquid</dt><dd>{{ b.liquid|fmt }} g</dd>
+    <dt>Hydration</dt><dd><strong>{{ '%.1f'|format(v.hydration) }}%</strong></dd>
+  </dl>
+  {% set parts = b.rows|selectattr('role', 'equalto', 'preferment')|list %}
+  {% if parts %}<p class="hint mt">Includes the flour and water inside:
+    {% for p in parts %}{{ p.name }} ({{ p.flour_g|fmt }} g flour + {{ p.liquid_g|fmt }} g water){{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+  {% if b.unconverted %}<p class="warn">Not counted because the unit doesn't convert to grams: {{ b.unconverted|join(', ') }}.</p>{% endif %}
+</div>
+{% endif %}
+
+{% if r.steps %}
+<div class="card">
+  <div class="titlebar"><h2>Timing</h2>
+    <a class="btn small secondary" href="{{ url_for('recipe_timing', rid=r.id) }}">Work out times</a></div>
+  <ol class="steps">
+    {% for st in r.steps %}
+    <li><strong>{{ st.name }}</strong> <span class="when">{{ st.min|dur(st.max) }}</span>{% if st.note %}<span class="pl">{{ st.note }}</span>{% endif %}</li>
+    {% endfor %}
+  </ol>
+  {% set lo, hi = v.steps_total %}
+  <p class="hint">Start to finish: {{ lo|dur(hi if hi != lo else None) }}.</p>
+</div>
+{% endif %}
+
+{% if r.method or r.links or r.notes %}
+<div class="card">
+  {% if r.method %}<h2>Method</h2><div class="method">{{ r.method }}</div>{% endif %}
+  {% if r.links %}<h3>Links</h3>{{ link_list(r.links) }}{% endif %}
+  {% if r.notes %}<h3>Notes</h3><div class="notes">{{ r.notes }}</div>{% endif %}
+</div>
+{% endif %}
+{% if r.used_in %}<p class="hint">Used in: {% for x in r.used_in %}<a href="{{ url_for('recipe_page', rid=x.id) }}">{{ x.name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+
+<div class="titlebar mt"><h2>Bake log</h2>
+  {% if attempts %}<a class="btn small link" href="{{ url_for('list_page', view='bakes', recipe=r.id) }}">Sort &amp; filter ›</a>{% endif %}</div>
+{% if attempts %}
+<div class="stats three">
+  <div class="stat"><div class="k">Bakes</div><div class="v">{{ attempts|length }}</div></div>
+  <div class="stat"><div class="k">Avg rating</div><div class="v">{{ '%.1f★'|format(avg) if avg else '–' }}</div></div>
+  <div class="stat"><div class="k">Best</div><div class="v">{{ '#%d'|format(best) if best else '–' }}</div></div>
+</div>
+<ul class="list">
+{% for n, a in attempts %}
+  <li><a class="item" href="{{ url_for('bake_page', aid=a.id) }}">
+    <div class="main">
+      <div class="title">#{{ n }} · {{ a.date }} {% if n == best %}<span class="pill">best</span>{% endif %}{% if a.needs_review %} <span class="pill warn">⚑ check</span>{% endif %}</div>
+      <div class="meta">{% if a.hydration is not none %}{{ '%.1f'|format(a.hydration) }}% hydration{% if a.changes or a.notes %} · {% endif %}{% endif %}{{ (a.changes or a.notes)|truncate(60) }}</div>
+    </div>
+    {{ stars(a.rating) }}<span class="chev" aria-hidden="true">›</span></a></li>
+{% endfor %}
+</ul>
+{% else %}
+<div class="card"><p class="sub">No bakes logged yet. After you bake, tap <strong>Log a bake</strong> to record what you used, how it went and what you changed.</p></div>
+{% endif %}
+{{ share_card(url_for('recipe_share_text', rid=r.id), url_for('recipe_share_json', rid=r.id), r.name) }}
+{% endblock %}

@@ -1,0 +1,267 @@
+{% macro stars(n) -%}
+{%- if n -%}<span class="stars" role="img" aria-label="{{ n|rating_text }} out of 5">{% for i in range(1, 6) %}{% if n >= i %}&#9733;{% elif n >= i - 0.5 %}<span class="half">&#9733;</span>{% else %}<span class="off">&#9733;</span>{% endif %}{% endfor %}</span>
+{%- else -%}<span class="hint">not rated</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro hidden_form_fields() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="form_id" value="{{ form_id() }}">
+{%- endmacro %}
+
+{% macro err(errors, key) -%}
+{%- if errors and errors.get(key) %}<div class="field-error" id="err-{{ key }}">{{ errors[key] }}</div>{% endif -%}
+{%- endmacro %}
+
+{% macro aria_err(errors, key) -%}
+{%- if errors and errors.get(key) %} aria-invalid="true" aria-describedby="err-{{ key }}"{% endif -%}
+{%- endmacro %}
+
+{% macro error_summary(errors) -%}
+{%- if errors %}<div class="errors" role="alert"><strong>Please fix {{ 'this' if errors|length == 1 else 'these' }}:</strong>
+<ul>{% for k, e in errors.items() %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif -%}
+{%- endmacro %}
+
+{% macro sort_th(label, key, sort, desc, num=false, default_desc=false) -%}
+<th scope="col" {% if num %}class="num"{% endif %} {% if key == sort %}aria-sort="{{ 'descending' if desc else 'ascending' }}"{% endif %}>
+  <a href="{{ sort_link(key, sort, desc, default_desc) }}">{{ label }}{% if key == sort %} <span aria-hidden="true">{{ '▼' if desc else '▲' }}</span>{% endif %}</a></th>
+{%- endmacro %}
+
+{% macro mobile_sort(options, sort, desc, hidden) -%}
+<form class="mobile-sort" method="get">
+  {% for k, v in hidden.items() %}{% if v not in (none, '', false) %}<input type="hidden" name="{{ k }}" value="{{ v if v is not sameas true else '1' }}">{% endif %}{% endfor %}
+  <div class="grow"><label for="msort" class="hint">Sort by</label>
+  <select id="msort" name="sort" data-autosubmit>
+    {% for key, label in options %}
+      <option value="{{ key }}" {% if key.lstrip('-') == sort and key.startswith('-') == desc %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select></div>
+  <noscript><button class="btn small secondary" type="submit">Sort</button></noscript>
+</form>
+{%- endmacro %}
+
+{% macro pager(page, pages, total, noun) -%}
+<div class="pager">
+  <span class="hint">{{ total }} {{ noun }}{{ '' if total == 1 else 's' }}{% if pages > 1 %} · page {{ page }} of {{ pages }}{% endif %}</span>
+  {% if pages > 1 %}<span class="row-actions">
+    {% if page > 1 %}<a class="btn small secondary" href="{{ url_with(page=page - 1) }}" rel="prev">‹ Previous</a>{% endif %}
+    {% if page < pages %}<a class="btn small secondary" href="{{ url_with(page=page + 1) }}" rel="next">Next ›</a>{% endif %}
+  </span>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro ing_rows(id, rows, name_field, amount_field, name_ph, amount_ph, errors, err_prefix, datalist) -%}
+<div id="{{ id }}">
+{% for n, a in rows %}
+  <div class="ing-row{% if errors and errors.get(err_prefix ~ loop.index0) %} invalid{% endif %}">
+    <input type="text" name="{{ name_field }}" value="{{ n }}" placeholder="{{ name_ph }}" autocomplete="off" list="{{ datalist }}" aria-label="Ingredient {{ loop.index }}">
+    <input type="text" name="{{ amount_field }}" value="{{ a }}" placeholder="{{ amount_ph }}" inputmode="decimal" autocomplete="off" aria-label="Amount {{ loop.index }}">
+    <button type="button" class="rm js-only" data-remove-row aria-label="Remove row {{ loop.index }}">&times;</button>
+    {{ err(errors, err_prefix ~ loop.index0) }}
+  </div>
+{% endfor %}
+</div>
+<template id="{{ id }}-tpl">
+  <div class="ing-row">
+    <input type="text" name="{{ name_field }}" placeholder="{{ name_ph }}" autocomplete="off" list="{{ datalist }}" aria-label="Ingredient">
+    <input type="text" name="{{ amount_field }}" placeholder="{{ amount_ph }}" inputmode="decimal" autocomplete="off" aria-label="Amount">
+    <button type="button" class="rm" data-remove-row aria-label="Remove row">&times;</button>
+  </div>
+</template>
+<button type="button" class="btn ghost js-only" data-add-row="{{ id }}">+ Add another</button>
+{%- endmacro %}
+
+{% macro date_field(name, value, errors, label="Date baked") -%}
+<div class="field{% if errors and errors.get(name) %} invalid{% endif %}">
+  <label for="{{ name }}">{{ label }}</label>
+  <div class="date-row">
+    <input type="date" id="{{ name }}" name="{{ name }}" value="{{ value }}" required{{ aria_err(errors, name) }}>
+    <button type="button" class="btn small secondary js-only" data-set-date="{{ today }}" data-target="{{ name }}">Today</button>
+    <button type="button" class="btn small secondary js-only" data-set-date="{{ yesterday }}" data-target="{{ name }}">Yesterday</button>
+  </div>
+  {{ err(errors, name) }}
+</div>
+{%- endmacro %}
+
+{% macro diff_cell(row) -%}
+{%- if row.diff is not none -%}
+  {%- if row.pct|abs < 0.05 -%}<span class="same">✓ same</span>
+  {%- else -%}<span class="{{ 'up' if row.diff > 0 else 'down' }}">{{ '▲' if row.diff > 0 else '▼' }} {{ '%+.4g'|format(row.diff) }}<span class="pl">{{ '%+.1f'|format(row.pct) }}%</span></span>{%- endif -%}
+{%- elif row.extra -%}<span class="pill">+ extra</span>
+{%- else -%}–{%- endif -%}
+{%- endmacro %}
+
+{% macro unit_input(name, value, label, listid="units-list") -%}
+<input type="text" name="{{ name }}" value="{{ value }}" list="{{ listid }}" placeholder="g" autocomplete="off" aria-label="{{ label }}" class="unit">
+{%- endmacro %}
+
+{% macro units_datalist(units) -%}
+<datalist id="units-list">{% for u in units %}<option value="{{ u }}">{% endfor %}</datalist>
+{%- endmacro %}
+
+{% macro recipe_rows(rows, errors, recipe_choices) -%}
+<div id="ings">
+{% for n, a, u, role, pfh, sub in rows %}
+  <div class="ing-block{% if errors and errors.get('ing_' ~ loop.index0) %} invalid{% endif %}">
+    <div class="ing-row4">
+      <input type="text" name="ing_name" value="{{ n }}" placeholder="e.g. bread flour" autocomplete="off" list="ing-names" aria-label="Ingredient {{ loop.index }}">
+      <input type="text" name="ing_amount" value="{{ a }}" placeholder="Amount" inputmode="decimal" autocomplete="off" aria-label="Amount {{ loop.index }}">
+      {{ unit_input('ing_unit', u or 'g', 'Unit ' ~ loop.index) }}
+      <button type="button" class="rm js-only" data-remove-row aria-label="Remove row {{ loop.index }}">&times;</button>
+    </div>
+    <details class="ing-more"{% if role or pfh or sub %} open{% endif %}>
+      <summary>More: role{% if role %} · {{ roles[role].split(' (')[0] }}{% endif %}{% if sub %} · made from a recipe{% endif %}</summary>
+      <div class="ing-more-grid">
+        <label>Role <select name="ing_role">{% for k, l in roles.items() %}<option value="{{ k }}" {% if role == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+        <label>Starter hydration % <input type="text" name="ing_pfh" value="{{ pfh }}" inputmode="decimal" placeholder="100"></label>
+        <label>Made from recipe <select name="ing_sub"><option value="">—</option>{% for id, name in recipe_choices %}<option value="{{ id }}" {% if sub == id|string %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+      </div>
+    </details>
+    {{ err(errors, 'ing_' ~ loop.index0) }}
+  </div>
+{% endfor %}
+</div>
+<template id="ings-tpl">
+  <div class="ing-block">
+    <div class="ing-row4">
+      <input type="text" name="ing_name" placeholder="e.g. bread flour" autocomplete="off" list="ing-names" aria-label="Ingredient">
+      <input type="text" name="ing_amount" placeholder="Amount" inputmode="decimal" autocomplete="off" aria-label="Amount">
+      {{ unit_input('ing_unit', 'g', 'Unit') }}
+      <button type="button" class="rm" data-remove-row aria-label="Remove row">&times;</button>
+    </div>
+    <details class="ing-more"><summary>More: role</summary>
+      <div class="ing-more-grid">
+        <label>Role <select name="ing_role">{% for k, l in roles.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+        <label>Starter hydration % <input type="text" name="ing_pfh" inputmode="decimal" placeholder="100"></label>
+        <label>Made from recipe <select name="ing_sub"><option value="">—</option>{% for id, name in recipe_choices %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>
+      </div>
+    </details>
+  </div>
+</template>
+<button type="button" class="btn ghost js-only" data-add-row="ings">+ Add another ingredient</button>
+{%- endmacro %}
+
+{% macro extra_rows(rows, errors) -%}
+<div id="extras">
+{% for n, a, u in rows %}
+  <div class="ing-row4{% if errors and errors.get('extra_' ~ loop.index0) %} invalid{% endif %}">
+    <input type="text" name="extra_name" value="{{ n }}" placeholder="e.g. honey" autocomplete="off" list="ing-names" aria-label="Extra ingredient {{ loop.index }}">
+    <input type="text" name="extra_amount" value="{{ a }}" placeholder="Amount" inputmode="decimal" autocomplete="off" aria-label="Amount {{ loop.index }}">
+    {{ unit_input('extra_unit', u or 'g', 'Unit ' ~ loop.index) }}
+    <button type="button" class="rm js-only" data-remove-row aria-label="Remove row {{ loop.index }}">&times;</button>
+    {{ err(errors, 'extra_' ~ loop.index0) }}
+  </div>
+{% endfor %}
+</div>
+<template id="extras-tpl">
+  <div class="ing-row4">
+    <input type="text" name="extra_name" placeholder="e.g. honey" autocomplete="off" list="ing-names" aria-label="Extra ingredient">
+    <input type="text" name="extra_amount" placeholder="Amount" inputmode="decimal" autocomplete="off" aria-label="Amount">
+    {{ unit_input('extra_unit', 'g', 'Unit') }}
+    <button type="button" class="rm" data-remove-row aria-label="Remove row">&times;</button>
+  </div>
+</template>
+<button type="button" class="btn ghost js-only" data-add-row="extras">+ Add extra ingredient</button>
+{%- endmacro %}
+
+{% macro link_rows_input(rows, errors) -%}
+<div id="links">
+{% for u, l in rows %}
+  <div class="link-row{% if errors and errors.get('link_' ~ loop.index0) %} invalid{% endif %}">
+    <input type="url" name="link_url" value="{{ u }}" placeholder="https://…" autocomplete="off" inputmode="url" aria-label="Web address {{ loop.index }}">
+    <input type="text" name="link_label" value="{{ l }}" placeholder="Label (optional)" autocomplete="off" aria-label="Label {{ loop.index }}">
+    <button type="button" class="rm js-only" data-remove-row aria-label="Remove link {{ loop.index }}">&times;</button>
+    {{ err(errors, 'link_' ~ loop.index0) }}
+  </div>
+{% endfor %}
+</div>
+<template id="links-tpl">
+  <div class="link-row">
+    <input type="url" name="link_url" placeholder="https://…" autocomplete="off" inputmode="url" aria-label="Web address">
+    <input type="text" name="link_label" placeholder="Label (optional)" autocomplete="off" aria-label="Label">
+    <button type="button" class="rm" data-remove-row aria-label="Remove link">&times;</button>
+  </div>
+</template>
+<button type="button" class="btn ghost js-only" data-add-row="links">+ Add another link</button>
+{%- endmacro %}
+
+{% macro link_list(links) -%}
+{%- if links %}<ul class="links">{% for l in links %}<li><a href="{{ l.url }}" target="_blank" rel="noopener noreferrer">{{ l.label or l.url.split('//')[-1].split('/')[0] }}</a>{% if l.label %} <span class="hint">{{ l.url.split('//')[-1].split('/')[0] }}</span>{% endif %}</li>{% endfor %}</ul>{% endif -%}
+{%- endmacro %}
+
+{% macro review_banner(item, action) -%}
+{%- if item.needs_review %}<div class="attention-box" role="note"><strong>⚑ Needs attention.</strong> {{ item.review_note or 'Some details are missing.' }}
+  <form method="post" action="{{ action }}">{{ hidden_form_fields() }}<button class="btn small secondary" type="submit">Mark as checked</button></form></div>
+{%- elif item.review_note %}<p class="hint">ⓘ {{ item.review_note }}</p>{% endif -%}
+{%- endmacro %}
+
+{% macro step_rows_input(rows, errors) -%}
+<div id="steps">
+{% for nm, tm, no in rows %}
+  <div class="step-row{% if errors and errors.get('step_' ~ loop.index0) %} invalid{% endif %}">
+    <input type="text" name="step_name" value="{{ nm }}" placeholder="Step, e.g. Autolyse" autocomplete="off" aria-label="Step {{ loop.index }} name">
+    <input type="text" name="step_time" value="{{ tm }}" placeholder="30 min" autocomplete="off" aria-label="Step {{ loop.index }} time">
+    <button type="button" class="rm js-only" data-remove-row aria-label="Remove step {{ loop.index }}">&times;</button>
+    <input type="text" name="step_note" value="{{ no }}" placeholder="Note (optional)" autocomplete="off" aria-label="Step {{ loop.index }} note">
+    {{ err(errors, 'step_' ~ loop.index0) }}
+  </div>
+{% endfor %}
+</div>
+<template id="steps-tpl">
+  <div class="step-row">
+    <input type="text" name="step_name" placeholder="Step, e.g. Autolyse" autocomplete="off" aria-label="Step name">
+    <input type="text" name="step_time" placeholder="30 min" autocomplete="off" aria-label="Step time">
+    <button type="button" class="rm" data-remove-row aria-label="Remove step">&times;</button>
+    <input type="text" name="step_note" placeholder="Note (optional)" autocomplete="off" aria-label="Step note">
+  </div>
+</template>
+<button type="button" class="btn ghost js-only" data-add-row="steps">+ Add a step</button>
+{%- endmacro %}
+
+{% macro bake_step_rows(rows, errors) -%}
+<div id="bsteps">
+{% for nm, st, tk, no, pl in rows %}
+  <div class="bstep{% if errors and errors.get('bstep_' ~ loop.index0) %} invalid{% endif %}">
+    <div class="bstep-head">
+      <input type="text" name="bstep_name" value="{{ nm }}" placeholder="Step" autocomplete="off" aria-label="Step {{ loop.index }} name">
+      <button type="button" class="rm js-only" data-remove-row aria-label="Remove step {{ loop.index }}">&times;</button>
+    </div>
+    {% if pl %}<div class="pl">planned {{ pl }}</div>{% endif %}
+    <input type="hidden" name="bstep_plan" value="{{ pl }}">
+    <div class="bstep-times">
+      <label>Started<input type="datetime-local" name="bstep_start" value="{{ st }}"></label>
+      <label>Took<input type="text" name="bstep_took" value="{{ tk }}" placeholder="e.g. 45 min" autocomplete="off"></label>
+    </div>
+    <input type="text" name="bstep_note" value="{{ no }}" placeholder="What you did (optional)" autocomplete="off" aria-label="Step {{ loop.index }} note">
+    {{ err(errors, 'bstep_' ~ loop.index0) }}
+  </div>
+{% endfor %}
+</div>
+<template id="bsteps-tpl">
+  <div class="bstep">
+    <div class="bstep-head">
+      <input type="text" name="bstep_name" placeholder="Step" autocomplete="off" aria-label="Step name">
+      <button type="button" class="rm" data-remove-row aria-label="Remove step">&times;</button>
+    </div>
+    <input type="hidden" name="bstep_plan" value="">
+    <div class="bstep-times">
+      <label>Started<input type="datetime-local" name="bstep_start"></label>
+      <label>Took<input type="text" name="bstep_took" placeholder="e.g. 45 min" autocomplete="off"></label>
+    </div>
+    <input type="text" name="bstep_note" placeholder="What you did (optional)" autocomplete="off" aria-label="Step note">
+  </div>
+</template>
+<button type="button" class="btn ghost js-only" data-add-row="bsteps">+ Add a step</button>
+{%- endmacro %}
+
+{% macro share_card(text_url, json_url, title) -%}
+<div class="card share-card no-print">
+  <h2>Share</h2>
+  <p class="hint">Send it to someone, or keep a copy.</p>
+  <div class="row-actions">
+    <button class="btn small" type="button" data-share="{{ text_url }}" data-share-title="{{ title }}">Share…</button>
+    <a class="btn small secondary" href="{{ text_url }}?download=1">Download as text</a>
+    <a class="btn small secondary" href="{{ json_url }}">Download for Recipe Helper</a>
+  </div>
+  <p class="hint" data-share-status role="status"></p>
+</div>
+{%- endmacro %}

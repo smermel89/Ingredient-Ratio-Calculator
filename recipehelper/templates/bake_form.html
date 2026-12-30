@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "macros.html" import hidden_form_fields, err, aria_err, error_summary, extra_rows, units_datalist, link_rows_input, date_field, bake_step_rows with context %}
+{% block title %}{{ 'Edit bake' if editing else 'Log a bake' }} · {{ r.name }}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+{% if editing %}<a class="crumb" href="{{ url_for('bake_page', aid=editing.id) }}">‹ Bake of {{ editing.date }}</a>
+{% else %}<a class="crumb" href="{{ url_for('recipe_page', rid=r.id) }}">‹ {{ r.name }}</a>{% endif %}
+<h1>{{ 'Edit bake' if editing else 'Log a bake' }}</h1>
+<p class="sub">{{ r.name }} ·
+  {% if planned_json %}amounts are filled in from your plan — change any you did differently, clear any you didn't use.
+  {% elif editing %}change anything that's wrong.
+  {% else %}enter what you actually used; leave blank anything you didn't use.{% endif %}</p>
+
+{% if conflict %}
+<div class="errors" role="alert"><strong>Someone else changed this bake while you were editing.</strong>
+  <p>Save again to replace it with yours, or <a href="{{ url_for('bake_page', aid=editing.id) }}">discard your changes</a>.</p></div>
+{% endif %}
+{{ error_summary(errors) }}
+
+<form method="post" autocomplete="off" novalidate>
+  {{ hidden_form_fields() }}
+  {% if not editing %}<input type="hidden" name="recipe" value="{{ r.id }}">
+  <input type="hidden" name="planned" value="{{ planned_json }}">{% endif %}
+  {% if editing %}<input type="hidden" name="rev" value="{{ conflict.rev if conflict else editing.rev }}">{% endif %}
+  {% if conflict %}<input type="hidden" name="force" value="1">{% endif %}
+  {% if dup %}<label class="check attention-box"><input type="checkbox" name="confirm_dup" value="1"> Yes — I really made it twice on this day</label>{% endif %}
+
+  <div class="card">
+    {{ date_field('date', form.get('date') or today, errors, label="Date mixed") }}
+    <div class="field{% if errors.eaten_on %} invalid{% endif %}">
+      <label for="eaten_on">Date eaten <span class="hint">— optional</span></label>
+      <input type="date" id="eaten_on" name="eaten_on" value="{{ form.get('eaten_on') or '' }}"{{ aria_err(errors, 'eaten_on') }}>
+      {{ err(errors, 'eaten_on') }}
+    </div>
+    <fieldset class="rating-pick">
+      <legend>How was it?</legend>
+      {% set cur = form.get('rating', '') %}
+      <input type="radio" id="r0" name="rating" value="" {% if not cur %}checked{% endif %}><label for="r0" title="Not rated">–</label>
+      {% for i in rating_choices %}{% set v = i|rating_text %}
+      <input type="radio" id="r{{ loop.index }}" name="rating" value="{{ v }}" {% if cur == v %}checked{% endif %}><label for="r{{ loop.index }}">{{ v }}★</label>
+      {% endfor %}
+    </fieldset>
+  </div>
+
+  <div class="card">
+    <h2>What you used</h2>
+    {{ err(errors, 'amounts') }}
+    {% for f in fields %}{% set k = 'amt_%d'|format(f.i) %}
+    <div class="amt-row with-unit{% if errors[k] %} invalid{% endif %}">
+      <label class="nm" for="{{ k }}">{{ f.label }}
+        {% if f.planned is not none %}<span class="pl">planned {{ f.planned|fmt }} {{ f.unit }}</span>{% endif %}</label>
+      <input type="text" inputmode="decimal" id="{{ k }}" name="{{ k }}" value="{{ f.value }}" placeholder="not used"{{ aria_err(errors, k) }}>
+      <span class="unit-tag">{{ f.unit }}</span>
+      {{ err(errors, k) }}
+    </div>
+    {% endfor %}
+    <label class="check mt"><input type="checkbox" name="no_amounts" value="1" {% if form.get('no_amounts') %}checked{% endif %}> I didn't record amounts this time</label>
+  </div>
+
+  <div class="card">
+    <h2>Timing <span class="hint">— optional</span></h2>
+    <p class="hint">When you started each step and/or how long it took. Fill in only what you know.</p>
+    {{ err(errors, 'bsteps') }}
+    {{ bake_step_rows(bstep_rows or [('', '', '', '', '')], errors) }}
+  </div>
+
+  <div class="card">
+    <div class="field">
+      <label for="changes">Changes from the recipe <span class="hint">— what you did differently</span></label>
+      <textarea id="changes" name="changes" rows="3" placeholder="e.g. 10 g more water, 2 h longer cold proof, used half whole wheat">{{ form.get('changes', '') }}</textarea>
+    </div>
+    <div class="field">
+      <label for="notes">Notes <span class="hint">— crumb, rise, bake time, oven temperature…</span></label>
+      <textarea id="notes" name="notes" placeholder="e.g. 45 min at 230°C, open crumb, slightly underproofed">{{ form.get('notes', '') }}</textarea>
+    </div>
+    <details class="more"{% if form.get('servings') or extras|selectattr(0)|list or errors.servings or link_rows[0][0] %} open{% endif %}>
+      <summary>More details</summary>
+      <div class="field{% if errors.servings %} invalid{% endif %}">
+        <label for="servings">Servings made</label>
+        <input type="text" inputmode="decimal" id="servings" name="servings" value="{{ form.get('servings', '') }}" placeholder="e.g. 3"{{ aria_err(errors, 'servings') }}>
+        {{ err(errors, 'servings') }}
+      </div>
+      <label>Extra ingredients <span class="hint">— not in the recipe</span></label>
+      {{ extra_rows(extras, errors) }}
+      <label class="mt">Links <span class="hint">— recipes you combined or followed for this bake</span></label>
+      {{ link_rows_input(link_rows, errors) }}
+      {{ units_datalist(units) }}
+      <datalist id="ing-names">{% for n in ing_names %}<option value="{{ n }}">{% endfor %}</datalist>
+    </details>
+    {% if editing and editing.needs_review %}
+    <label class="check mt"><input type="checkbox" name="still_review" value="1"> Still needs attention after saving</label>
+    {% endif %}
+  </div>
+
+  <div class="savebar">
+    <a class="btn secondary" href="{{ url_for('bake_page', aid=editing.id) if editing else url_for('recipe_page', rid=r.id) }}">Cancel</a>
+    <button class="btn" type="submit">{{ 'Save changes' if editing else 'Save bake' }}</button>
+  </div>
+</form>
+{% endblock %}

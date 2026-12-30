@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "macros.html" import stars, sort_th, mobile_sort, pager with context %}
+{% block title %}{{ 'Bakes' if view == 'bakes' else 'Recipes' }} · Recipe Helper{% endblock %}
+{% block content %}
+<div class="titlebar"><h1>{{ 'All bakes' if view == 'bakes' else 'Recipes' }}</h1>
+  <a class="btn small" href="{{ url_for('recipe_new') if view == 'recipes' else url_for('add') }}">+ {{ 'New recipe' if view == 'recipes' else 'Log a bake' }}</a></div>
+
+<div class="seg" role="tablist" aria-label="What to list">
+  <a role="tab" class="chip{% if view == 'recipes' %} on{% endif %}" aria-selected="{{ 'true' if view == 'recipes' else 'false' }}" href="{{ url_for('list_page') }}">Recipes</a>
+  <a role="tab" class="chip{% if view == 'bakes' %} on{% endif %}" aria-selected="{{ 'true' if view == 'bakes' else 'false' }}" href="{{ url_for('list_page', view='bakes') }}">Bakes</a>
+</div>
+
+<form class="toolbar" method="get" role="search">
+  {% if view == 'bakes' %}<input type="hidden" name="view" value="bakes">{% endif %}
+  <input type="hidden" name="sort" value="{{ '-' if desc }}{{ sort }}">
+  {% for k, v in filters.items() %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ '1' if v is sameas true else v }}">{% endif %}{% endfor %}
+  <div class="grow"><label for="q">Search</label>
+    <input type="search" id="q" name="q" value="{{ q }}" placeholder="{{ 'Recipe or notes' if view == 'bakes' else 'Recipe name or notes' }}"></div>
+  <button class="btn small secondary" type="submit">Search</button>
+  {% if q %}<a class="btn small link" href="{{ url_with(q=none, page=none) }}">Clear</a>{% endif %}
+</form>
+
+{% if view == 'bakes' %}
+<details class="filters"{% if filters.recipe or filters.min_rating or filters['from'] or filters.to or filters.unrated or filters.review %} open{% endif %}>
+  <summary>Filters{% set n = [filters.recipe, filters.min_rating, filters['from'], filters.to, filters.unrated, filters.review]|select|list|length %}{% if n %} ({{ n }} on){% endif %}</summary>
+  <form method="get" class="filter-grid">
+    <input type="hidden" name="view" value="bakes">
+    <input type="hidden" name="sort" value="{{ '-' if desc }}{{ sort }}">
+    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+    <div><label for="f-recipe">Recipe</label>
+      <select id="f-recipe" name="recipe"><option value="">All recipes</option>
+        {% for id, name in all_recipes %}<option value="{{ id }}" {% if filters.recipe == id %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+    <div><label for="f-rating">Rating</label>
+      <select id="f-rating" name="min_rating"><option value="">Any</option>
+        {% for i in rating_choices|reverse %}{% set v = i|rating_text %}<option value="{{ v }}" {% if filters.min_rating == i %}selected{% endif %}>{{ v }}★{{ ' or more' if i < 5 }}</option>{% endfor %}</select></div>
+    <div><label for="f-from">From</label><input type="date" id="f-from" name="from" value="{{ filters['from'] or '' }}"></div>
+    <div><label for="f-to">To</label><input type="date" id="f-to" name="to" value="{{ filters.to or '' }}"></div>
+    <label class="check"><input type="checkbox" name="unrated" value="1" {% if filters.unrated %}checked{% endif %}> Only unrated</label>
+    <label class="check"><input type="checkbox" name="review" value="1" {% if filters.review %}checked{% endif %}> Only “needs attention”</label>
+    <div class="row-actions"><button class="btn small" type="submit">Apply</button>
+      <a class="btn small secondary" href="{{ url_for('list_page', view='bakes') }}">Reset</a></div>
+  </form>
+</details>
+{% endif %}
+
+{% if view == 'recipes' %}
+  {{ mobile_sort([('name','Name A–Z'),('-name','Name Z–A'),('-last','Recently baked'),('-bakes','Most bakes'),('-rating','Best rated'),('-hydration','Highest hydration'),('hydration','Lowest hydration')], sort, desc, {'q': q}) }}
+  {% if rows %}
+  <div class="card table-card"><table class="rtable">
+    <thead><tr>
+      {{ sort_th('Recipe', 'name', sort, desc) }}
+      {{ sort_th('Bakes', 'bakes', sort, desc, num=true, default_desc=true) }}
+      {{ sort_th('Avg rating', 'rating', sort, desc, num=true, default_desc=true) }}
+      {{ sort_th('Avg hydration', 'hydration', sort, desc, num=true, default_desc=true) }}
+      {{ sort_th('Last baked', 'last', sort, desc, num=true, default_desc=true) }}
+    </tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr class="rowlink">
+        <td class="primary" data-label="Recipe"><a href="{{ url_for('recipe_page', rid=r.id) }}">{{ r.name }}</a>{% if r.needs_review %} <span class="pill warn">⚑ check</span>{% endif %}</td>
+        <td class="num" data-label="Bakes">{{ r.n_bakes }}</td>
+        <td class="num" data-label="Avg rating">{{ '%.1f★'|format(r.avg_rating) if r.avg_rating else '–' }}</td>
+        <td class="num" data-label="Avg hydration">{{ '%.1f%%'|format(r.avg_hydration) if r.avg_hydration is not none else '–' }}</td>
+        <td class="num" data-label="Last baked">{{ r.last_baked or 'never' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody></table></div>
+  {{ pager(page, pages, total, 'recipe') }}
+  {% else %}
+  <div class="card empty"><p class="sub">{% if q %}No recipes match “{{ q }}”.{% else %}No recipes yet.{% endif %}</p>
+    <a class="btn" href="{{ url_for('recipe_new') }}">+ Add a recipe</a></div>
+  {% endif %}
+{% else %}
+  {{ mobile_sort([('-date','Newest first'),('date','Oldest first'),('-rating','Best rated'),('rating','Lowest rated'),('recipe','Recipe A–Z'),('-hydration','Highest hydration'),('hydration','Lowest hydration')], sort, desc, {'view': 'bakes', 'q': q, 'recipe': filters.recipe, 'min_rating': filters.min_rating, 'from': filters['from'], 'to': filters.to, 'unrated': filters.unrated, 'review': filters.review}) }}
+  {% if rows %}
+  <div class="card table-card"><table class="rtable">
+    <thead><tr>
+      {{ sort_th('Date', 'date', sort, desc, default_desc=true) }}
+      {{ sort_th('Recipe', 'recipe', sort, desc) }}
+      {{ sort_th('Rating', 'rating', sort, desc, num=true, default_desc=true) }}
+      {{ sort_th('Hydration', 'hydration', sort, desc, num=true, default_desc=true) }}
+      {{ sort_th('Servings', 'servings', sort, desc, num=true, default_desc=true) }}
+      <th scope="col">Notes</th>
+    </tr></thead>
+    <tbody>
+    {% for b in rows %}
+      <tr class="rowlink">
+        <td class="primary" data-label="Date"><a href="{{ url_for('bake_page', aid=b.id) }}">{{ b.baked_on }}</a> <span class="hint">#{{ b.num }}</span>{% if b.needs_review %} <span class="pill warn">⚑</span>{% endif %}</td>
+        <td data-label="Recipe">{{ b.recipe }}</td>
+        <td class="num" data-label="Rating">{{ stars(b.rating) }}</td>
+        <td class="num" data-label="Hydration">{{ '%.1f%%'|format(b.hydration) if b.hydration is not none else '–' }}</td>
+        <td class="num{% if not b.servings %} blank{% endif %}" data-label="Servings">{{ b.servings|fmt if b.servings else '–' }}</td>
+        <td class="wide{% if not (b.changes or b.notes) %} blank{% endif %}" data-label="Notes">{{ (b.changes or b.notes)|truncate(70) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody></table></div>
+  {{ pager(page, pages, total, 'bake') }}
+  {% else %}
+  <div class="card empty"><p class="sub">No bakes match these filters.</p></div>
+  {% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "macros.html" import hidden_form_fields with context %}
+{% block title %}More · Recipe Helper{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<h1>More</h1>
+<nav class="card menu" aria-label="More pages">
+  <a href="{{ url_for('import_start') }}"><span>Import<small>Paste from Google Sheets/Excel/Numbers, or upload CSV/JSON</small></span><span class="chev" aria-hidden="true">›</span></a>
+  <a href="{{ url_for('settings_page') }}#export"><span>Export<small>Download everything as JSON or CSV</small></span><span class="chev" aria-hidden="true">›</span></a>
+  <a href="{{ url_for('settings_page') }}#backups"><span>Backups<small>Download or restore a backup</small></span><span class="chev" aria-hidden="true">›</span></a>
+  <a href="{{ url_for('history') }}"><span>History &amp; undo<small>What changed, when, and by whom</small></span><span class="chev" aria-hidden="true">›</span></a>
+  <a href="{{ url_for('settings_page') }}"><span>Settings<small>Default sort order and unit</small></span><span class="chev" aria-hidden="true">›</span></a>
+  <a href="{{ url_for('help_page') }}"><span>Help<small>Getting started and what each number means</small></span><span class="chev" aria-hidden="true">›</span></a>
+</nav>
+{% if undo %}
+<div class="card">
+  <h2>Undo the last change</h2>
+  <p>{{ undo.summary }} <span class="hint">({{ undo.at[:16].replace('T', ' ') }}, {{ undo.who }})</span></p>
+  <form method="post" action="{{ url_for('undo') }}">{{ hidden_form_fields() }}
+    <input type="hidden" name="next" value="{{ url_for('more') }}">
+    <button class="btn secondary" type="submit" data-confirm="Undo: {{ undo.summary }}?">Undo</button></form>
+</div>
+{% endif %}
+<p class="hint">Recipe Helper v{{ version }}</p>
+{% endblock %}

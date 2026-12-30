@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "macros.html" import err, aria_err, error_summary with context %}
+{% block title %}Plan · {{ r.name }}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<a class="crumb" href="{{ url_for('recipe_page', rid=r.id) }}">‹ {{ r.name }}</a>
+<h1>Plan a bake</h1>
+<p class="sub">Work out the amounts for your next {{ r.name }}.</p>
+{{ error_summary(errors) }}
+
+<form method="get" class="card" id="planform">
+  <input type="hidden" name="go" value="1">
+  <fieldset class="seg four">
+    <legend class="visually-hidden">How to plan</legend>
+    <input type="radio" id="m-max" name="mode" value="max" {% if mode == 'max' %}checked{% endif %}>
+    <label for="m-max">Use what I have<small>biggest batch</small></label>
+    <input type="radio" id="m-target" name="mode" value="target" {% if mode == 'target' %}checked{% endif %}>
+    <label for="m-target">Servings<small>choose how many</small></label>
+    <input type="radio" id="m-balls" name="mode" value="balls" {% if mode == 'balls' %}checked{% endif %}>
+    <label for="m-balls">Dough balls<small>N balls of X g</small></label>
+    <input type="radio" id="m-scale" name="mode" value="scale" {% if mode == 'scale' %}checked{% endif %}>
+    <label for="m-scale">One ingredient<small>e.g. the discard I have</small></label>
+  </fieldset>
+
+  <div id="sec-scale" class="field{% if errors.scale_ing or errors.scale_amt %} invalid{% endif %}">
+    <label for="scale_ing">Which ingredient, and how much of it? <span class="hint">(only for “One ingredient”; everything else is scaled to match)</span></label>
+    <div class="balls-grid">
+      <div><label for="scale_ing">Ingredient</label>
+        <select id="scale_ing" name="scale_ing"{{ aria_err(errors, 'scale_ing') }}>
+          {% for ing in r.ingredients %}<option value="{{ ing }}" {% if args.get('scale_ing') == ing %}selected{% endif %}>{{ ing }} ({{ r.meta[ing].unit }})</option>{% endfor %}
+        </select></div>
+      <div><label for="scale_amt">Amount</label>
+        <input type="text" inputmode="decimal" id="scale_amt" name="scale_amt" value="{{ args.get('scale_amt', '') }}" placeholder="e.g. 338"{{ aria_err(errors, 'scale_amt') }}></div>
+    </div>
+    {{ err(errors, 'scale_ing') }}{{ err(errors, 'scale_amt') }}
+  </div>
+
+  <div id="sec-balls" class="field{% if errors.balls or errors.ball_g %} invalid{% endif %}">
+    <label>How many balls, and how heavy? <span class="hint">(only for “Dough balls”)</span></label>
+    <div class="balls-grid">
+      <div><label for="balls">Balls</label>
+        <input type="text" inputmode="decimal" id="balls" name="balls" value="{{ args.get('balls', '') }}" placeholder="e.g. 4"{{ aria_err(errors, 'balls') }}></div>
+      <div><label for="ball_g">Grams each</label>
+        <input type="text" inputmode="decimal" id="ball_g" name="ball_g" value="{{ args.get('ball_g', '') }}" placeholder="e.g. 215"{{ aria_err(errors, 'ball_g') }}></div>
+    </div>
+    {{ err(errors, 'balls') }}{{ err(errors, 'ball_g') }}
+  </div>
+
+  <div id="sec-target" class="field{% if errors.target %} invalid{% endif %}">
+    <label for="target">How many servings? <span class="hint">(only for “Servings”)</span></label>
+    <input type="text" inputmode="decimal" id="target" name="target" value="{{ args.get('target', '') }}" placeholder="e.g. {{ r.servings|fmt }}"{{ aria_err(errors, 'target') }}>
+    {{ err(errors, 'target') }}
+  </div>
+
+  <div id="sec-max" class="field">
+    <label>How much do you have? <span class="hint">— leave blank if you have plenty (only for “Use what I have”)</span></label>
+    {% for ing in r.ingredients %}{% set k = 'have_%d'|format(loop.index0) %}
+    <div class="amt-row{% if errors[k] %} invalid{% endif %}">
+      <label class="nm" for="{{ k }}">{{ ing }} <span class="pl">{{ r.meta[ing].unit }}</span></label>
+      <input type="text" inputmode="decimal" id="{{ k }}" name="{{ k }}" value="{{ args.get(k, '') }}" placeholder="plenty"{{ aria_err(errors, k) }}>
+      {{ err(errors, k) }}
+    </div>
+    {% endfor %}
+  </div>
+
+  <label class="check"><input type="checkbox" id="use_sdd" name="use_sdd" value="1" {% if args.get('use_sdd') %}checked{% endif %}> Add sourdough discard (SDD)</label>
+  <div id="sec-sdd" class="field{% if errors.sdd %} invalid{% endif %}">
+    <label for="sdd">Discard amount (g) <span class="hint">— half comes off the flour, half off the water, so the dough stays the same</span></label>
+    <input type="text" inputmode="decimal" id="sdd" name="sdd" value="{{ args.get('sdd', '') }}" placeholder="e.g. 100"{{ aria_err(errors, 'sdd') }}>
+    {{ err(errors, 'sdd') }}
+  </div>
+  <button class="btn block" type="submit">Calculate</button>
+</form>
+
+{% if result %}
+<div class="card" id="result">
+  {% if mode == 'max' %}
+    <div class="hint">You can make</div>
+    <div class="big">{{ result.servings|fmt }} serving{{ 's' if result.servings != 1 }}</div>
+    <p class="hint">{% if result.limiting %}Limited by {{ result.limiting }}.{% else %}Nothing limits it, so this is 1 serving.{% endif %}</p>
+  {% elif mode == 'scale' %}
+    <div class="hint">Amounts for {{ args.get('scale_amt') }} {{ r.meta[args.get('scale_ing')].unit }} of {{ args.get('scale_ing') }}</div>
+    <div class="big">{{ result.target|fmt }} serving{{ 's' if result.target != 1 }}</div>
+  {% elif mode == 'balls' %}
+    <div class="hint">Amounts for</div>
+    <div class="big">{{ args.get('balls') }} × {{ args.get('ball_g') }} g</div>
+    <p class="hint">= {{ result.target|fmt }} servings of the recipe{% if result.total_g %}, {{ result.total_g|fmt }} g of dough{% endif %}.</p>
+  {% else %}
+    <div class="hint">Amounts for</div>
+    <div class="big">{{ result.target|fmt }} serving{{ 's' if result.target != 1 }}</div>
+  {% endif %}
+  <table>
+    <thead><tr><th scope="col">Ingredient</th><th scope="col" class="num">Amount</th></tr></thead>
+    <tbody>
+    {% for k, v in result.amounts.items() %}
+      <tr><td>{{ 'Sourdough discard (sdd)' if k == 'sdd' and k not in r.ingredients else k }}</td><td class="num"><strong>{{ fmt_qty(v, r.meta[k].unit if k in r.meta else 'g', k) }}</strong></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if result.hydration %}<p>Hydration: <strong>{{ '%.1f'|format(result.hydration) }}%</strong></p>{% endif %}
+  {% for w in result.warnings %}<div class="warn" role="alert">⚠ {{ w }}</div>{% endfor %}
+  <form method="get" action="{{ url_for('bake_new') }}" class="mt">
+    <input type="hidden" name="recipe" value="{{ r.id }}">
+    <input type="hidden" name="planned" value="{{ result.planned }}">
+    <button class="btn block secondary" type="submit">Baking this? Log it with these amounts</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

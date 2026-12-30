@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "macros.html" import stars with context %}
+{% block content %}
+{% if ov.recipes == 0 %}
+<div class="card empty">
+  <div class="big-emoji" aria-hidden="true">&#129360;</div>
+  <h1>Welcome to Recipe Helper</h1>
+  <p class="sub">Add your first recipe with the amounts you normally use. Then plan bakes from what you have and keep a log of every bake.</p>
+  <div class="row-actions center">
+    <a class="btn" href="{{ url_for('recipe_new') }}">+ Add a recipe</a>
+    <a class="btn secondary" href="{{ url_for('import_start') }}">Import from a spreadsheet</a>
+    <a class="btn secondary" href="{{ url_for('help_page') }}">How it works</a>
+  </div>
+</div>
+{% else %}
+<h1>Home</h1>
+<div class="stats">
+  <div class="stat"><a href="{{ url_for('list_page') }}"><div class="k">Recipes</div><div class="v">{{ ov.recipes }}</div></a></div>
+  <div class="stat"><a href="{{ url_for('list_page', view='bakes') }}"><div class="k">Bakes logged</div><div class="v">{{ ov.bakes }}</div></a></div>
+  <div class="stat"><div class="k">This month</div><div class="v">{{ ov.bakes_this_month }}</div></div>
+  <div class="stat"><a href="{{ url_for('reports') }}"><div class="k">Avg rating{% if ov.n_last10 %} (last {{ ov.n_last10 }}){% endif %}</div><div class="v">{{ '%.1f★'|format(ov.avg_last10) if ov.avg_last10 else '–' }}</div></a></div>
+</div>
+
+{% if ov.unrated or ov.never_baked or ov.bakes_review or ov.recipes_review %}
+<div class="card">
+  <h2>Needs attention</h2>
+  <ul class="attention">
+    {% for r in ov.recipes_review[:6] %}<li>⚑ <a href="{{ url_for('recipe_page', rid=r.id) }}">{{ r.name }}</a> — {{ r.review_note|truncate(70) or 'needs checking' }}</li>{% endfor %}
+    {% if ov.recipes_review|length > 6 %}<li>⚑ and {{ ov.recipes_review|length - 6 }} more recipes to check</li>{% endif %}
+    {% if ov.bakes_review %}<li>⚑ <a href="{{ url_for('list_page', view='bakes', review='1') }}">{{ ov.bakes_review }} bake{{ 's' if ov.bakes_review != 1 }} marked “needs attention”</a> (missing amounts or dates from an import)</li>{% endif %}
+    {% if ov.unrated %}<li><a href="{{ url_for('list_page', view='bakes', unrated='1') }}">{{ ov.unrated }} bake{{ 's' if ov.unrated != 1 }} without a rating</a> — rate {{ 'them' if ov.unrated != 1 else 'it' }} so averages and reports are complete.</li>{% endif %}
+    {% if ov.never_baked %}<li>Never baked yet:
+      {% for r in ov.never_baked[:6] %}<a href="{{ url_for('recipe_page', rid=r.id) }}">{{ r.name }}</a>{{ ', ' if not loop.last }}{% endfor %}{% if ov.never_baked|length > 6 %} and {{ ov.never_baked|length - 6 }} more{% endif %}</li>{% endif %}
+  </ul>
+</div>
+{% endif %}
+
+<h2>Your recipes</h2>
+<div class="chips">
+  {% for r in recipes %}<a class="chip" href="{{ url_for('recipe_page', rid=r.id) }}">{{ r.name }}</a>{% endfor %}
+  {% if ov.recipes > recipes|length %}<a class="chip" href="{{ url_for('list_page') }}">All {{ ov.recipes }} ›</a>{% endif %}
+</div>
+
+<h2 class="mt">Recent bakes</h2>
+{% if ov.recent %}
+<ul class="list">
+  {% for b in ov.recent %}
+  <li><a class="item" href="{{ url_for('bake_page', aid=b.id) }}">
+    <div class="main"><div class="title">{{ b.recipe }}</div>
+      <div class="meta">{{ b.baked_on }}{% if b.hydration is not none %} · {{ '%.1f'|format(b.hydration) }}% hydration{% endif %}{% if b.notes %} · {{ b.notes|truncate(50) }}{% endif %}</div></div>
+    {{ stars(b.rating) }}<span class="chev" aria-hidden="true">›</span></a></li>
+  {% endfor %}
+</ul>
+<p><a href="{{ url_for('list_page', view='bakes') }}">See all bakes ›</a></p>
+{% else %}
+<div class="card"><p class="sub">No bakes logged yet. After your next bake, tap <strong>+ Add → Log a bake</strong>.</p></div>
+{% endif %}
+{% endif %}
+{% endblock %}

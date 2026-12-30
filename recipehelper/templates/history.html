@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "macros.html" import hidden_form_fields with context %}
+{% block title %}History · Recipe Helper{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<a class="crumb" href="{{ url_for('more') }}">‹ More</a>
+<h1>History</h1>
+{% if undo %}
+<div class="card">
+  <p><strong>Last change:</strong> {{ undo.summary }}</p>
+  <form method="post" action="{{ url_for('undo') }}">{{ hidden_form_fields() }}
+    <button class="btn secondary" type="submit" data-confirm="Undo: {{ undo.summary }}?">Undo this</button></form>
+  <p class="hint">Undo again to step further back.{% if undo.action in ('import', 'restore') %} Undoing an import or restore puts back the backup made just before it.{% endif %}</p>
+</div>
+{% endif %}
+{% if changes %}
+<div class="card table-card"><table class="rtable">
+  <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Who</th></tr></thead>
+  <tbody>
+  {% for c in changes %}
+    <tr><td class="primary" data-label="When">{{ c.at[:16].replace('T', ' ') }}</td>
+      <td data-label="What">{{ c.summary }}{% if c.undone %} <span class="pill">undone</span>{% endif %}</td>
+      <td data-label="Who">{{ c.who }}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+{% else %}
+<div class="card"><p class="sub">No changes yet.</p></div>
+{% endif %}
+{% endblock %}

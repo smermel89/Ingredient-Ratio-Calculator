@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "macros.html" import hidden_form_fields, err with context %}
+{% block title %}Import · Recipe Helper{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<a class="crumb" href="{{ url_for('more') }}">‹ More</a>
+<h1>Import</h1>
+<p class="sub">You'll see a preview first. Nothing is saved until you confirm, and a backup is made just before.</p>
+{% if errors.import %}<div class="errors" role="alert">{{ errors.import }}</div>{% endif %}
+
+<form method="post" class="card">
+  {{ hidden_form_fields() }}
+  <input type="hidden" name="how" value="paste">
+  <h2>Paste from a spreadsheet</h2>
+  <p class="hint">In Google Sheets, Excel or Numbers, select the table <strong>including its header row</strong>, copy, and paste it here. CSV text works too.</p>
+  <div class="field">
+    <label for="text" class="visually-hidden">Pasted table</label>
+    <textarea id="text" name="text" class="code" placeholder="Date&#9;Recipe&#9;Bread flour&#9;Water&#9;Rating&#10;2026-11-01&#9;Country loaf&#9;1000&#9;750&#9;4">{{ form.get('text', '') }}</textarea>
+  </div>
+  <fieldset class="seg three">
+    <legend>What's in it?</legend>
+    {% set k = form.get('kind', 'auto') %}
+    <input type="radio" id="k-auto" name="kind" value="auto" {% if k == 'auto' %}checked{% endif %}><label for="k-auto">Work it out</label>
+    <input type="radio" id="k-bakes" name="kind" value="bakes" {% if k == 'bakes' %}checked{% endif %}><label for="k-bakes">Bakes<small>one row per bake</small></label>
+    <input type="radio" id="k-recipes" name="kind" value="recipes" {% if k == 'recipes' %}checked{% endif %}><label for="k-recipes">Recipes<small>one row per ingredient</small></label>
+  </fieldset>
+  <button class="btn block" type="submit">Preview</button>
+</form>
+
+<form method="post" enctype="multipart/form-data" class="card">
+  {{ hidden_form_fields() }}
+  <input type="hidden" name="how" value="file">
+  <input type="hidden" name="kind" value="auto">
+  <h2>Upload a file</h2>
+  <p class="hint">A CSV file from a spreadsheet, a JSON export from this app, or the <code>recipes.json</code> from the original script.</p>
+  <div class="field"><label for="file" class="visually-hidden">File</label>
+    <input type="file" id="file" name="file" accept=".csv,.tsv,.txt,.json,text/csv,application/json"></div>
+  <button class="btn block secondary" type="submit">Preview</button>
+</form>
+
+<div class="card" id="format">
+  <h2>The import format</h2>
+  <p>Start from a template and keep your sheet in this shape:
+    <a href="{{ url_for('import_template', kind='bakes') }}">bakes template (CSV)</a> ·
+    <a href="{{ url_for('import_template', kind='recipes') }}">recipes template (CSV)</a>.</p>
+  <ul>
+    <li><strong>Bakes:</strong> <em>date mixed</em>, <em>date eaten</em>, <em>recipe</em>, <em>rating</em>, <em>servings</em>, <em>changes</em>, <em>notes</em>, <em>links</em>, then one column per ingredient with the unit in brackets: <em>flour (g)</em>, <em>milk (ml)</em>, <em>sdd (g)</em>. No unit means grams.</li>
+    <li>Use the recipe name exactly as you want it in the app; names that aren't there yet become new recipes for you to finish later.</li>
+    <li>Dates without a year (1/2, 12/27) are fine — you'll be asked for the first row's year.</li>
+    <li>Amounts are what actually went in. With discard, that's flour and water <em>after</em> taking off half the discard each.</li>
+    <li><strong>Recipes:</strong> one row per ingredient — <em>recipe</em>, <em>servings</em>, <em>ingredient</em>, <em>amount</em> (whole batch), <em>unit</em>, optional <em>role</em>, <em>starter hydration</em>, <em>made from</em>, <em>links</em>, <em>method</em>, <em>notes</em>.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>What else works</h2>
+  <p><strong>Bakes:</strong> <em>Date</em>, <em>Recipe</em>, <em>Rating</em>, <em>Servings</em>, <em>Notes</em>, then one column per ingredient (e.g. <em>Bread flour</em>, <em>Water</em>). Columns called <em>planned: water</em> hold planned amounts. A <em>Hydration</em> column is ignored because the app works it out.</p>
+  <p><strong>Recipes:</strong> <em>Recipe</em>, <em>Servings</em>, <em>Unit</em>, <em>Ingredient</em>, <em>Amount</em> (for the whole batch) or <em>Per serving</em>, <em>Notes</em> — one row per ingredient.</p>
+  <p class="hint">Header names can differ in capitals, spacing and punctuation. Unknown columns are listed, not fatal, and you can fix any column in the preview. Blank rows and Total/Average rows are skipped.</p>
+</div>
+{% endblock %}

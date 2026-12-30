@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "macros.html" import hidden_form_fields with context %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>{{ title }}</h1>
+  <p>{{ message }}</p>
+  <form method="post" action="{{ action }}" class="row-actions">
+    {{ hidden_form_fields() }}
+    <a class="btn secondary" href="{{ back }}">Cancel</a>
+    <button class="btn danger" type="submit">{{ button }}</button>
+  </form>
+</div>
+{% endblock %}

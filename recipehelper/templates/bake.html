@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "macros.html" import stars, diff_cell, link_list, review_banner, share_card with context %}
+{% block title %}Bake #{{ idx }} · {{ r.name }}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<a class="crumb" href="{{ url_for('recipe_page', rid=r.id) }}">‹ {{ r.name }}</a>
+<div class="titlebar"><h1>Bake #{{ idx }} <span class="hint">of {{ total }}</span></h1>
+  <div class="row-actions">
+    <a class="btn small secondary" href="{{ url_for('bake_edit', aid=a.id) }}">Edit</a>
+    <a class="btn small secondary" href="{{ url_for('bake_delete', aid=a.id) }}">Delete</a>
+  </div></div>
+<p class="sub">{{ r.name }} · mixed {{ a.date }}{% if a.eaten_on %} · eaten {{ a.eaten_on }}{% endif %}{% if a.servings %} · {{ a.servings|fmt }} serving{{ 's' if a.servings != 1 }} made{% endif %}</p>
+{{ review_banner(a, url_for('bake_checked', aid=a.id)) }}
+
+<div class="stats three">
+  <div class="stat"><div class="k">Rating</div><div class="v">{{ stars(a.rating) }}</div></div>
+  <div class="stat"><div class="k">Hydration</div><div class="v">{{ '%.1f%%'|format(a.hydration) if a.hydration is not none else '–' }}</div></div>
+  <div class="stat"><div class="k">Ingredients</div><div class="v">{{ rows|length }}</div></div>
+</div>
+
+<div class="card">
+  <h2>What you used</h2>
+  {% if label %}<p class="hint">Compared with {{ label }}. ▲ more than expected, ▼ less.</p>{% endif %}
+  <table>
+    <thead><tr><th scope="col">Ingredient</th><th scope="col" class="num">Used</th>{% if label %}<th scope="col" class="num">Difference</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td>{{ row.name }}{% if row.ref is not none %}<span class="pl">expected {{ row.ref|fmt }}</span>{% endif %}</td>
+        <td class="num"><strong>{{ row.actual|fmt }}</strong> {{ a.units.get(row.name, 'g') }}</td>
+        {% if label %}<td class="num">{{ diff_cell(row) }}</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if skipped %}<p class="hint">Not used: {{ skipped|join(', ') }}</p>{% endif %}
+</div>
+
+{% if tv %}
+<div class="card">
+  <h2>Timing</h2>
+  <table>
+    <thead><tr><th scope="col">Step</th><th scope="col">Started</th><th scope="col" class="num">Took</th></tr></thead>
+    <tbody>
+    {% for s in tv.rows %}
+      <tr><td>{{ s.name }}{% if s.planned or s.diff %}<span class="pl">{% if s.planned %}planned {{ s.planned }}{% endif %}{% if s.planned and s.diff %} · {% endif %}{{ s.diff }}</span>{% endif %}{% if s.note %}<span class="pl">{{ s.note }}</span>{% endif %}</td>
+        <td>{{ s.start|when(tv.first) if s.start else '–' }}</td>
+        <td class="num">{{ s.took|mins if s.took is not none else '–' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if tv.took_total or tv.elapsed %}<p class="hint">{% if tv.took_total %}Steps add up to {{ tv.took_total|mins }}.{% endif %}{% if tv.elapsed %} First start to last finish: {{ tv.elapsed|mins }}.{% endif %}</p>{% endif %}
+</div>
+{% endif %}
+
+{% if a.changes %}<div class="card"><h2>Changes from the recipe</h2><div class="notes">{{ a.changes }}</div></div>{% endif %}
+{% if a.notes %}<div class="card"><h2>Notes</h2><div class="notes">{{ a.notes }}</div></div>{% endif %}
+{% if a.links %}<div class="card"><h2>Links</h2>{{ link_list(a.links) }}</div>{% endif %}
+
+{{ share_card(url_for('bake_share_text', aid=a.id), url_for('bake_share_json', aid=a.id), r.name ~ ' ' ~ a.date) }}
+
+<div class="actions">
+  <a class="btn secondary" href="{{ url_for('recipe_page', rid=r.id) }}">Back to recipe</a>
+  <a class="btn" href="{{ url_for('plan', rid=r.id) }}">Plan next bake</a>
+</div>
+{% endblock %}
