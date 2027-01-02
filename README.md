@@ -4,7 +4,7 @@ Keep your recipes and dough formulas, plan a batch, and log every bake: what you
 you changed and how it turned out. A small self-hosted web app for your phone and computer, running in
 a Proxmox container on your home network.
 
-**Version 2.3.0** · Python 3.9+ · Flask + Gunicorn · one SQLite file · no internet needed at run time
+**Version 2.4.0** · Python 3.9+ · Flask + Gunicorn · one SQLite file · no internet needed at run time
 
 ---
 
@@ -221,3 +221,18 @@ volume mount point with `backup=1` instead.
   steps further back.
 * **Import / export:** see [docs/IMPORT-FORMAT.md](docs/IMPORT-FORMAT.md). Exports use the same
   format, so they can be imported again.
+
+## Testing checklist
+
+**More > Testing checklist** lists what only you can check after an update (how it looks on your iPhone, the first deploy, your own data). Tap a box to tick it. Nothing ticks itself. Ticks are saved in the data folder.
+
+## Using it with no internet (read only)
+
+Recipes, bakes, lists and reports stay readable with no connection. Adding or changing things still needs a connection, and the app says so instead of pretending it saved.
+
+1. Use the **https** address: `https://recipehelper.home.smmtech.win` (set up with `./home-page.sh` in Homelab-control; the app must be listed in its `projects.json`). The plain `http://<ip>:8038` address works online but phones won't keep it for offline use.
+2. Add that address to your Home Screen (Safari: Share > Add to Home Screen).
+3. Open it **once with a connection from the Home Screen icon**. The icon and Safari keep separate copies on an iPhone. Then **More > Settings > Offline use** should say *Offline: Ready*.
+4. Each time you open it with a connection, it refreshes what it keeps.
+
+Full offline editing (changes saved on the phone and sent later) is planned for later.

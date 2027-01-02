@@ -705,6 +705,12 @@ class Store:
 
     # ----------------------------------------------------------------- recipes
 
+    def all_ids(self):
+        """Ids of every recipe and bake (used to list the pages kept for offline use)."""
+        with self.conn() as c:
+            return ([r[0] for r in c.execute("SELECT id FROM recipes ORDER BY id")],
+                    [r[0] for r in c.execute("SELECT id FROM attempts ORDER BY id")])
+
     def recipe_names(self):
         with self.conn() as c:
             return [r["name"] for r in c.execute("SELECT name FROM recipes ORDER BY id")]

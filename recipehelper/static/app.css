@@ -361,3 +361,10 @@ ol.steps .pl { display: block; color: var(--muted); font-size: 13px; }
 .step-row .rm, .bstep .rm { display: grid; place-items: center; line-height: 1; padding: 0; }
 .bstep-head .rm { width: 40px; }
 .bstep-times input[type=datetime-local] { min-height: 44px; }
+
+/* Offline use */
+.offline-bar { position: sticky; top: 0; z-index: 50; padding: .6rem 1rem; text-align: center;
+  background: #fff3cd; color: #4a3b00; border-bottom: 1px solid #e0c96a; font-size: .95rem; }
+@media (prefers-color-scheme: dark) { .offline-bar { background: #3d3208; color: #f5e7a6; border-color: #6b5a14; } }
+.offline-state.ready::before { content: "✓ "; }
+.offline-state.bad { color: #b3261e; }

@@ -1,12 +1,14 @@
 """Flask routes. Business rules live in logic.py, data in storage.py."""
+import hashlib
 import json
+import os
 import math
 import re
 import secrets
 from datetime import date, timedelta
 
 from flask import (Flask, Response, abort, flash, g, jsonify, redirect, render_template,
-                   request, send_file, session, url_for)
+                   request, send_file, send_from_directory, session, url_for)
 
 from . import sharing, __version__, charts, importer, logic, timing, units
 from .config import Config
@@ -14,7 +16,8 @@ from .storage import (BAKE_SORTS, RECIPE_SORTS, Conflict, DataError, InvalidData
                       Store, parse_sort)
 
 UNITS = units.UNITS
-NO_CHECK_ENDPOINTS = {"healthz", "static", "manifest"}
+NO_CHECK_ENDPOINTS = {"healthz", "static", "manifest", "checklist_list",
+                      "service_worker", "offline_assets", "offline_pages"}
 URL_RE = re.compile(r"^https?://[^\s<>\"']+$", re.I)
 
 
@@ -127,7 +130,8 @@ def create_app(cfg=None):
             if site and site not in ("same-origin", "none"):
                 abort(403)
             token = session.get("csrf")
-            if not token or not secrets.compare_digest(token, request.form.get("csrf_token", "")):
+            sent = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token", "")
+            if not token or not secrets.compare_digest(token, sent):
                 return render_template("message.html", title="This form expired",
                                        message="Go back, reload the page and try again. If this keeps "
                                                "happening, cookies aren't being saved: on plain http:// "
@@ -136,9 +140,12 @@ def create_app(cfg=None):
 
     @app.after_request
     def headers(resp):
+        # The shared testing-checklist script adds its own <style> element, so that one
+        # page (it only shows the fixed list and a person's ticks) allows inline styles.
+        styles = "'self' 'unsafe-inline'" if request.endpoint == "checklist_page" else "'self'"
         resp.headers.setdefault(
             "Content-Security-Policy",
-            "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+            f"default-src 'self'; img-src 'self' data:; style-src {styles}; script-src 'self'; "
             "font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; "
             "base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -1102,6 +1109,108 @@ def create_app(cfg=None):
             mark_sent()
             flash(f"Undone: {ch['summary']}")
         return redirect(request.form.get("next") or url_for("history"))
+
+    # ---------------------------------------------------------- offline (read only)
+
+    OFFLINE_FILES = ("app.css", "app.js", "offline.js", "icon.svg", "icon-192.png", "icon-512.png",
+                     "favicon-32.png", "apple-touch-icon.png")
+
+    def _offline_cache_name():
+        h = hashlib.sha256()
+        for name in OFFLINE_FILES + ("sw.js",):
+            with open(os.path.join(app.static_folder, name), "rb") as f:
+                h.update(name.encode() + b"\0" + f.read())
+        return f"rh-{__version__}-{h.hexdigest()[:10]}"
+
+    offline_cache = _offline_cache_name()
+
+    def _nocache(resp):
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+    @app.get("/sw.js")
+    def service_worker():
+        with open(os.path.join(app.static_folder, "sw.js"), encoding="utf-8") as f:
+            body = f.read().replace("__CACHE__", offline_cache)
+        resp = Response(body, mimetype="text/javascript")
+        resp.headers["Service-Worker-Allowed"] = "/"
+        return _nocache(resp)
+
+    @app.get("/offline/assets.json")
+    def offline_assets():
+        urls = [url_for("static", filename=n, v=__version__) for n in OFFLINE_FILES]
+        urls.append(url_for("manifest"))
+        return _nocache(jsonify(urls))
+
+    @app.get("/offline/pages.json")
+    def offline_pages():
+        """Every page worth keeping on a device: the main pages, each recipe and each bake."""
+        if state["error"]:
+            return _nocache(jsonify([]))
+        rids, aids = store.all_ids()
+        urls = [url_for("home"), url_for("reports"), url_for("more"), url_for("help_page"),
+                url_for("history"), url_for("list_page"), url_for("list_page", view="bakes")]
+        per = max(1, cfg.page_size)
+        for view, n in (("recipes", len(rids)), ("bakes", len(aids))):
+            for pg in range(2, min((n - 1) // per + 1, 20) + 1):
+                urls.append(url_for("list_page", view=view, page=pg))
+        for r in rids:
+            urls += [url_for("recipe_page", rid=r), url_for("recipe_card", rid=r),
+                     url_for("recipe_timing", rid=r)]
+        for a in aids:
+            urls.append(url_for("bake_page", aid=a))
+        return _nocache(jsonify(urls))
+
+    @app.context_processor
+    def offline_info():
+        return {"offline_cache": offline_cache}
+
+    # ------------------------------------------------------- testing checklist
+
+    def _checklist_file():
+        return os.path.join(cfg.data_dir, "testing-checklist.json")
+
+    @app.get("/checklist")
+    def checklist_page():
+        return render_template("checklist.html", tab="more")
+
+    @app.get("/test-checklist.json")
+    def checklist_list():
+        return send_from_directory(app.static_folder, "test-checklist.json", mimetype="application/json",
+                                   max_age=0)
+
+    @app.get("/checklist/results")
+    def checklist_results():
+        try:
+            with open(_checklist_file(), encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            data = {}
+        return jsonify(data if isinstance(data, dict) else {})
+
+    @app.post("/checklist/save")
+    def checklist_save():
+        body = request.get_json(silent=True) or {}
+        item, entry = body.get("id"), body.get("entry")
+        if not isinstance(item, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,59}", item):
+            abort(400)
+        if entry is not None and not (isinstance(entry, dict) and entry.get("result") in ("pass", "problem")):
+            abort(400)
+        try:
+            with open(_checklist_file(), encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            data = {}
+        if entry is None:
+            data.pop(item, None)
+        else:
+            data[item] = {k: entry.get(k) for k in ("result", "note", "rev", "version", "by", "at")}
+            data[item]["note"] = str(data[item]["note"] or "")[:500]
+        tmp = _checklist_file() + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        os.replace(tmp, _checklist_file())
+        return jsonify({"ok": True})
 
     # ----------------------------------------------------------------- import
 
