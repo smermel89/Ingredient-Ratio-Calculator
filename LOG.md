@@ -202,3 +202,15 @@ default the app uses until you answer.
 - **S7 — Timers and reminders** for folds and proofing (fits with v2.2.0).
 - **S8 — A login** (Q7 said maybe later): a simple password, or accounts per person.
 - *S3 (baker's %) and S5 (all flours and liquids) were built in v2.1.0.*
+
+## v2.3.1 — 2026-12-30
+- Added **More > Testing checklist**: the shared Homelab-control checklist script (copied unchanged) with this app's own list of things only a person can check. Ticks are saved in `testing-checklist.json` in the data folder. Nothing ticks itself.
+- Icon rule already met (drawn loaf, full-size iPhone icon). App kit stays 1.2.0.
+- Pull request #2 on Ingredient-Ratio-Calculator (v2.3.0 / PR #1 is already merged).
+
+## v2.4.0 — 2027-01-01
+- **Offline, read only.** The app keeps itself and the pages you've seen (home, list, reports, every recipe, card, timing page and bake) on the device, so they open with no connection. A yellow bar says when the app can't be reached. Forms never claim to save while offline. More > Settings > Offline use shows *Offline: Ready*.
+- Needs the https address (`https://recipehelper.home.smmtech.win`, suggested). Plain `http://<ip>:8038` still works online only.
+- Decision (Scott, 2027-01-01): read only for now, **full offline editing later**. Address: not decided, recommended the home.smmtech.win one.
+- Notebook-style notes (planned v2.4.0 earlier) move to **v2.5.0**.
+- Not tested on a real iPhone yet: see the new "Offline (read only)" group in the checklist.

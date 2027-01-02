@@ -1,5 +1,6 @@
 """v2.2.0: half-star ratings and step-by-step timing."""
 import json
+import re
 import sqlite3
 from datetime import datetime
 
@@ -510,3 +511,76 @@ def test_log_across_the_top_needs_a_recipe_name_and_imports(store):
     assert r["ingredients"]["Flour"] == 113 and len(store.attempts_for_recipe(r["id"])) == 8
     again = _log_preview(store)
     assert again["counts"]["add"] == 0 and again["counts"]["skip"] >= 8
+
+
+# ------------------------------------------------------- testing checklist
+
+def test_checklist_page_list_and_ticks(client, app):
+    page = client.get("/checklist")
+    assert page.status_code == 200 and b"Testing checklist" in page.data
+    assert "style-src 'self' 'unsafe-inline'" in page.headers["Content-Security-Policy"]
+    assert "unsafe-inline" not in client.get("/").headers["Content-Security-Policy"]
+    lst = json.loads(client.get("/test-checklist.json").get_data(as_text=True))
+    ids = [i["id"] for g in lst["groups"] for i in g["items"]]
+    assert len(ids) == len(set(ids)) > 10
+    assert client.get("/checklist/results").get_json() == {}
+    token = re.search(r'data-csrf="([^"]+)"', page.get_data(as_text=True)).group(1)
+    entry = {"result": "pass", "note": "", "rev": 1, "version": "x", "by": "", "at": "2026-12-30T00:00:00Z"}
+    r = client.post("/checklist/save", json={"id": "half-stars", "entry": entry})
+    assert r.status_code == 400                                   # no token
+    r = client.post("/checklist/save", json={"id": "half-stars", "entry": entry}, headers={"X-CSRF-Token": token})
+    assert r.status_code == 200
+    assert client.get("/checklist/results").get_json()["half-stars"]["result"] == "pass"
+    bad = client.post("/checklist/save", json={"id": "Bad id", "entry": entry}, headers={"X-CSRF-Token": token})
+    assert bad.status_code == 400
+    bad = client.post("/checklist/save", json={"id": "share", "entry": {"result": "done"}},
+                      headers={"X-CSRF-Token": token})
+    assert bad.status_code == 400
+    client.post("/checklist/save", json={"id": "half-stars", "entry": None}, headers={"X-CSRF-Token": token})
+    assert client.get("/checklist/results").get_json() == {}
+
+
+def test_checklist_file_has_no_results_and_matches_the_shared_rules():
+    import os, shutil, subprocess
+    here = os.path.dirname(os.path.dirname(__file__))
+    js = os.path.join(here, "recipehelper", "static", "test-checklist.js")
+    data = json.load(open(os.path.join(here, "recipehelper", "static", "test-checklist.json")))
+    for g in data["groups"]:
+        for i in g["items"]:
+            assert not set(i) & {"done", "passed", "checked", "verified", "result", "status", "tested"}
+    if shutil.which("node"):
+        out = subprocess.run(["node", "-e", "const{validate}=require(process.argv[1]);"
+                              "const e=validate(JSON.parse(require('fs').readFileSync(process.argv[2])));"
+                              "if(e.length){console.error(e);process.exit(1)}", js,
+                              os.path.join(os.path.dirname(js), "test-checklist.json")])
+        assert out.returncode == 0
+
+
+# ------------------------------------------------------- offline (read only)
+
+def test_service_worker_route_and_cache_name(client):
+    r = client.get("/sw.js")
+    assert r.status_code == 200 and "javascript" in r.headers["Content-Type"]
+    assert r.headers["Cache-Control"] == "no-cache" and r.headers["Service-Worker-Allowed"] == "/"
+    body = r.get_data(as_text=True)
+    assert "__CACHE__" not in body and 'var CACHE = "rh-' in body
+    from recipehelper import __version__
+    assert f"rh-{__version__}-" in body
+
+
+def test_offline_lists_cover_every_page_and_skip_downloads(client):
+    make_bread(client)
+    assets = client.get("/offline/assets.json").get_json()
+    assert any(u.startswith("/static/app.css") for u in assets) and "/manifest.webmanifest" in assets
+    assert not any("test-checklist" in u for u in assets)
+    pages = client.get("/offline/pages.json").get_json()
+    assert "/" in pages and "/list" in pages and "/reports" in pages
+    assert any(u.startswith("/recipes/") and u.endswith("/card") for u in pages)
+    assert not any(u.startswith(("/export", "/backups", "/checklist", "/import", "/settings")) for u in pages)
+    for u in pages:
+        assert client.get(u).status_code == 200, u
+
+
+def test_settings_shows_offline_status_line(client):
+    html = client.get("/settings").get_data(as_text=True)
+    assert 'id="offline-status"' in html and "offline.js" in client.get("/").get_data(as_text=True)

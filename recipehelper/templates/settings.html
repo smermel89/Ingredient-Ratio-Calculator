@@ -59,4 +59,9 @@
   {% else %}<p class="hint">No backups yet — one is made before your first change.</p>{% endif %}
   <p class="hint">Stored in <code>{{ cfg.backup_dir }}</code>. Data file: <code>{{ cfg.db_path }}</code></p>
 </div>
+<div class="card" id="offline">
+  <h2>Offline use</h2>
+  <p id="offline-status" class="offline-state" role="status">Checking…</p>
+  <p class="hint">Recipes, bakes, lists and reports stay readable with no connection. Adding or changing things needs a connection. Open the app once with a connection from its Home Screen icon on each device; it then keeps itself up to date. Copy in use: <code>{{ offline_cache }}</code></p>
+</div>
 {% endblock %}
